@@ -27,6 +27,7 @@
   /* ================================================================ navigation */
   function show(view) {
     $$('.mainnav a').forEach((a) => a.classList.toggle('on', a.dataset.view === view));
+    { const nav = $('.mainnav'), on = nav.querySelector('a.on'); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
     $$('.view').forEach((v) => v.classList.toggle('on', v.id === view));
     if (view !== 'automaton') pause();
     if (view === 'stairway') Stair.draw();
@@ -179,6 +180,7 @@
   }
   function fitText() {
     if (!$('#automaton').classList.contains('on')) return;
+    if (matchMedia('(max-width: 760px)').matches) { textBox.style.fontSize = ''; return; }
     let lo = 11, hi = 15;
     const fits = () => textBox.scrollHeight <= textBox.clientHeight + 1 && lineEls.every((r) => r.lastChild.scrollWidth <= r.lastChild.clientWidth + 1);
     if ((textBox.style.fontSize = '11px', !fits())) return;
@@ -405,6 +407,13 @@
       });
     }
     function timeline() {
+      const old = $('#tl-list'); if (old) old.remove();
+      $('#ch-timeline').style.display = '';
+      if (innerWidth <= 760) {
+        const y1n = new Date().getFullYear(), ul = h('ul', 'tl-list'); ul.id = 'tl-list';
+        TIMELINE.forEach(([name, a, b, c]) => { const li = h('li', '', ul); li.innerHTML = `<i style="background:${c}"></i><span><b>${name}</b><small>${a} – ${b === y1n ? 'today' : b}</small></span>`; });
+        $('#ch-timeline').style.display = 'none'; $('#ch-timeline').after(ul); return;
+      }
       const rh = 30, hgt = TIMELINE.length * rh + 44, [s, w] = box('#ch-timeline', hgt), y0 = 1400, y1 = new Date().getFullYear(), gx = 8, gw = w - 16;
       const X = (y) => gx + ((y - y0) / (y1 - y0)) * gw;
       for (let y = 1400; y <= y1; y += 50) { svgEl('line', { x1: X(y), x2: X(y), y1: 0, y2: hgt - 28, stroke: '#f0f0ec' }, s); svgEl('text', { x: X(y), y: hgt - 8, 'text-anchor': 'middle', class: 'm' }, s, String(y)); }
@@ -415,16 +424,16 @@
       });
     }
     function matrix() {
-      const st = V.stats, F = new Set(st.forbidden.map(([a, b]) => a * 12 + b)), cs = 36, lw = 52, [s, w] = box('#ch-matrix', 12 * cs + 40);
+      const st = V.stats, F = new Set(st.forbidden.map(([a, b]) => a * 12 + b)), lw = innerWidth <= 760 ? 40 : 52, cs = Math.min(36, Math.floor((Math.max($('#ch-matrix').clientWidth, 280) - lw - 4) / 12)), [s, w] = box('#ch-matrix', 12 * cs + 40), nf = cs < 30 ? 9 : 10.5;
       const lab = (p) => (p === 3 ? 'sp' : signText(p));
-      for (let j = 0; j < 12; j++) svgEl('text', { x: lw + j * cs + cs / 2, y: 16, 'text-anchor': 'middle', class: 'm', style: j === 3 ? '' : 'font-family:var(--glyph);font-size:14px' }, s, lab(j));
+      for (let j = 0; j < 12; j++) svgEl('text', { x: lw + j * cs + cs / 2, y: 16, 'text-anchor': 'middle', class: 'm', style: (j === 3 ? '' : 'font-family:var(--glyph);') + (cs < 30 ? 'font-size:' + (j === 4 || j === 2 || j === 10 ? 8.5 : 11) + 'px' : (j === 3 ? '' : 'font-size:14px')) }, s, lab(j));
       for (let i = 0; i < 12; i++) {
         svgEl('text', { x: lw - 10, y: 26 + i * cs + cs / 2 + 4, 'text-anchor': 'end', class: 'm', style: i === 3 ? '' : 'font-family:var(--glyph);font-size:14px' }, s, lab(i));
         for (let j = 0; j < 12; j++) {
           const v = st.matrix[i][j], g = svgEl('g', { class: 'fade' }, s); g.style.transitionDelay = (i + j) * 25 + 'ms';
           svgEl('rect', { x: lw + j * cs + 1, y: 26 + i * cs + 1, width: cs - 2, height: cs - 2, rx: 4, fill: '#1e3b6e', 'fill-opacity': Math.min(1, v / 0.35).toFixed(2), stroke: '#eeeeea' }, g);
           if (F.has(i * 12 + j)) svgEl('text', { x: lw + j * cs + cs / 2, y: 26 + i * cs + cs / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, fill: '#d64040' }, g, '×');
-          else if (v >= 0.15) svgEl('text', { x: lw + j * cs + cs / 2, y: 26 + i * cs + cs / 2 + 4, 'text-anchor': 'middle', 'font-size': 10.5, fill: v / 0.35 >= 0.6 ? '#f5eedf' : '#1c1604', 'font-weight': 600 }, g, Math.round(100 * v));
+          else if (v >= 0.15) svgEl('text', { x: lw + j * cs + cs / 2, y: 26 + i * cs + cs / 2 + 4, 'text-anchor': 'middle', 'font-size': nf, fill: v / 0.35 >= 0.6 ? '#f5eedf' : '#1c1604', 'font-weight': 600 }, g, Math.round(100 * v));
           g.addEventListener('mousemove', (e) => showTip(e, `<b>${E.NAMES[i]} → ${E.NAMES[j]}</b><br>${(100 * v).toFixed(2)} % of the exits of ${E.NAMES[i]}${F.has(i * 12 + j) ? '<br>forbidden step' : ''}`)); g.addEventListener('mouseleave', hideTip);
         }
       }
@@ -530,13 +539,15 @@
       GL.forEach((g, p) => {
         const x = lx + p * bw, hh = 30 + p * step;
         const r = svgEl('rect', { x: x + 3, y: base - hh, width: bw - 6, height: hh, rx: 4, fill: ZONE(p), class: 'growy' }, s); r.style.transitionDelay = p * 60 + 'ms';
-        svgEl('text', { x: x + bw / 2, y: base - hh + 18, 'text-anchor': 'middle', 'font-weight': 700, fill: p === 3 ? '#333' : '#f5eedf', class: 'fade', style: p === 3 ? 'font-size:10.5px' : 'font-family:var(--glyph);font-size:13px' }, s, p === 3 ? 'space' : signText(p));
+        const lbl = p === 3 ? 'space' : signText(p), stack = bw < 40 && p !== 3 && lbl.includes('/');
+        const lt = svgEl('text', { x: x + bw / 2, y: base - hh + 18, 'text-anchor': 'middle', 'font-weight': 700, fill: p === 3 ? '#333' : '#f5eedf', class: 'fade', style: p === 3 ? `font-size:${bw < 40 ? 8 : 10.5}px` : 'font-family:var(--glyph);font-size:13px' }, s, stack ? '' : lbl);
+        if (stack) { lt.style.fontSize = '11px'; const parts = lbl.split('/'); [parts[0], '/', parts[1]].forEach((t, k) => svgEl('tspan', { x: x + bw / 2, dy: k ? 11 : 0 }, lt, t)); }
         svgEl('text', { x: x + bw / 2, y: base + 20, 'text-anchor': 'middle', class: 'm' }, s, String(p + 1));
-        g.split(' ').forEach((t, k) => svgEl('text', { x: x + bw / 2, y: base + 42 + k * 15, 'text-anchor': 'middle', style: 'font-family:var(--glyph);font-size:12px' }, s, t));
+        g.split(' ').forEach((t, k) => svgEl('text', { x: x + bw / 2, y: base + 42 + k * 15, 'text-anchor': 'middle', style: `font-family:var(--glyph);font-size:${bw < 40 ? (t.length > 2 ? 8.5 : 10.5) : 12}px` }, s, t));
       });
       svgEl('text', { x: lx - 8, y: base + 20, 'text-anchor': 'end', class: 'm' }, s, 'position');
       svgEl('text', { x: lx - 8, y: base + 40, 'text-anchor': 'end', class: 'm' }, s, 'EVA glyphs');
-      svgEl('text', { x: lx, y: base + 140, class: 'm' }, s, 'Inside a word the needle only moves forward; past 12 it returns to 1 (one turn), like the hand of a clock.');
+      (w < 560 ? ['Inside a word the needle only moves forward;', 'past 12 it returns to 1 (one turn), like a clock hand.'] : ['Inside a word the needle only moves forward; past 12 it returns to 1 (one turn), like the hand of a clock.']).forEach((t, k) => svgEl('text', { x: w < 560 ? 8 : lx, y: base + 140 + k * 17, class: 'm' }, s, t));
     }
     function foldWheel() {
       const [s, w] = box('#ch-fold', 400), cx = w / 2, cy = 160, R = 120;
@@ -551,13 +562,13 @@
       svgEl('path', { d: `M${cx + r2 * Math.sin(a0)},${cy - r2 * Math.cos(a0)} A${r2},${r2} 0 0 1 ${cx + r2 * Math.sin(a1)},${cy - r2 * Math.cos(a1)}`, fill: 'none', stroke: '#777', 'stroke-width': 2, 'marker-end': 'url(#fold-ar)' }, s);
       const m = svgEl('marker', { id: 'fold-ar', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto' }, svgEl('defs', {}, s)); svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#777' }, m);
       svgEl('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', class: 'm' }, s, 'one direction only');
-      [['#1e3b6e', 'where the head ends: q o k/t (just before the space)'], ['#d6d6d3', 'the space (position 4)'], ['#d17a00', 'where the tail runs: ch/sh e d a i n l/r y']].forEach(([c, t], k) => {
+      [['#1e3b6e', w < 420 ? 'head ends: q o k/t (before the space)' : 'where the head ends: q o k/t (just before the space)'], ['#d6d6d3', 'the space (position 4)'], ['#d17a00', w < 420 ? 'tail runs: ch/sh e d a i n l/r y' : 'where the tail runs: ch/sh e d a i n l/r y']].forEach(([c, t], k) => {
         svgEl('circle', { cx: 20, cy: 330 + k * 24, r: 6, fill: c }, s); svgEl('text', { x: 34, y: 334 + k * 24 }, s, t);
       });
     }
     function shape() {
       const G = [['Voynich A', 26, 47, 26], ['Voynich B', 27, 58, 15], ['Latin', 4, 16, 79], ['German', 22, 34, 44], ['Bavarian', 27, 32, 41], ['Italian', 30, 28, 42], ['Czech', 22, 25, 53], ['Hungarian', 55, 24, 21]];
-      const C = ['#a5b1c5', '#1e3b6e', '#d17a00'], rh = 28, [s, w] = box('#ch-shape', G.length * rh + 40), lw = 120, gw = w - lw - 10;
+      const C = ['#a5b1c5', '#1e3b6e', '#d17a00'], rh = 28, [s, w] = box('#ch-shape', G.length * rh + 40), lw = w < 420 ? 86 : 120, gw = w - lw - 10, lgx = w < 420 ? 8 : lw, lgs = w < 420 ? 96 : 110;
       G.forEach(([n, a, b, c], i) => {
         const y = 4 + i * rh; let x = lw; const tot = a + b + c;
         svgEl('text', { x: lw - 12, y: y + rh / 2 + 3, 'text-anchor': 'end', 'font-weight': n.startsWith('Voy') ? 700 : 500 }, s, n);
@@ -569,7 +580,7 @@
         });
       });
       const ly = G.length * rh + 26;
-      [['1 turn', C[0]], ['2 turns', C[1]], ['3 or more', C[2]]].forEach(([t, c], k) => { svgEl('circle', { cx: lw + 6 + k * 110, cy: ly - 4, r: 6, fill: c }, s); svgEl('text', { x: lw + 18 + k * 110, y: ly }, s, t); });
+      [['1 turn', C[0]], ['2 turns', C[1]], ['3 or more', C[2]]].forEach(([t, c], k) => { svgEl('circle', { cx: lgx + 6 + k * lgs, cy: ly - 4, r: 6, fill: c }, s); svgEl('text', { x: lgx + 18 + k * lgs, y: ly }, s, t); });
     }
     const blueScale = (t) => { t = Math.max(0, Math.min(1, t)); const a = [197, 205, 220], b = [30, 59, 110]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`; };
     function charts() {

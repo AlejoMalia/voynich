@@ -7,7 +7,7 @@ def inline(s):
     s = html.escape(s, quote=False)
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     s = re.sub(r'\*(.+?)\*', r'<i>\1</i>', s)
-    s = re.sub(r'(https?://[^\s<),;]+)', r'<a href="\1" target="_blank" rel="noopener">\1</a>', s)
+    s = re.sub(r'(https?://(?:&amp;|[^\s<),;])+)', r'<a href="\1" target="_blank" rel="noopener">\1</a>', s)
     return s
 
 src = Path(sys.argv[1]).read_text(encoding='utf8')
