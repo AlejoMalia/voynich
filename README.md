@@ -61,7 +61,7 @@ Live site: **https://alejomalia.github.io/voynich/**. Locally, open `web/index.h
 - **Forward-only needle**: every step is a jump of 1 to 12 positions.
 - **18 forbidden steps** out of 144, and **rare steps** (under 0.5 % of the exits of their position).
 - **Two-tooth memory**: the next step depends on the current and the previous position.
-- **Escapement**: odd and even jumps alternate inside the word.
+- **Escapement**: inside the word almost every jump is odd, so the needle alternates between even and odd positions, like the two pallets of a clock escapement.
 - **Turns**: every word makes at least one full turn, almost always two.
 - **Head and tail**: an extra turn crosses the space slot without marking it; that silent crossing splits the word into a head and a tail.
 - **Line reset**: the wheel starts again on every line.

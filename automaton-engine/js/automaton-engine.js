@@ -145,6 +145,8 @@
       const sc = Automaton.silentCrossings(word);
       return sc.length ? [word.slice(0, sc[0]), word.slice(sc[0])] : [[], word.slice()];
     }
+    /** Parity of each jump inside the word (1 odd, 0 even). Almost every jump is odd, so the needle
+     *  alternates between even and odd positions, like the two pallets of an escapement. */
     static escapement(word) { const o = []; for (let k = 1; k < word.length; k++) o.push(jump(word[k - 1], word[k]) % 2); return o; }
 
     /** Step-by-step coordinates of the needle over one line (for animation). */

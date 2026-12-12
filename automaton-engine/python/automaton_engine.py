@@ -18,7 +18,8 @@ Mechanisms implemented here (all measured on the ZL3b transliteration):
 * forbidden steps      - steps that never occur although chance expects >= 5 (18 of 144).
 * rare steps           - steps under 0.5 % of the exits of their position.
 * two-tooth memory     - the next step depends on the current and the previous position.
-* escapement           - within a word the needle alternates odd and even jumps.
+* escapement           - within a word almost every jump is odd, so the needle
+                         alternates between even and odd positions (two pallets).
 * turns                - every word makes at least one full turn (space -> space = 12k).
 * head / tail          - an extra turn crosses the space slot without marking it
                          ("silent crossing"); it cuts the word into head and tail.
