@@ -8,7 +8,7 @@
 
 ![Sources consulted: 580](https://img.shields.io/badge/Sources%20consulted-580-555) ![Studies, editions and books: 74](https://img.shields.io/badge/Studies%2C%20editions%20and%20books-74-555) ![Period documents: 44](https://img.shields.io/badge/Period%20documents-44-555) ![Archives and collections: 4](https://img.shields.io/badge/Archives%20and%20collections-4-555) ![Manuscripts: 254](https://img.shields.io/badge/Manuscripts-254-555) ![Data and corpora: 3](https://img.shields.io/badge/Data%20and%20corpora-3-555) ![Online resources: 201](https://img.shields.io/badge/Online%20resources-201-555)
 
-**Read the paper:** [English (PDF)](papers/regiomontanus_and_the_automaton.pdf) · [Español (PDF)](papers/regiomontanus_y_el_automata.pdf)
+**Read the paper:** [English (PDF)](papers/regiomontanus_and_the_automaton%20-%20Alejo%20Malia.pdf) · [Español (PDF)](papers/regiomontanus_y_el_automata%20-%20Alejo%20Malia.pdf)
 
 For more than a century the Voynich manuscript (Beinecke Library, MS 408) has been read as a code to crack or a lost language to translate. This research does neither. It treats the text as a **trace left by a machine**, and it measures that machine with nothing but the manuscript's own glyphs.
 
