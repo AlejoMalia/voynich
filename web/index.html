@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voynich | Alejo Malia</title>
+<meta name="description" content="The Voynich manuscript text as the output of a 12-position wheel automaton: play any page, explore the stairway of signs and the data.">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-circle.png?v=2">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=jet-brains-mono@600&f[]=epilogue@400,500,700&display=swap">
+<link rel="stylesheet" href="style.css?v=26">
+</head>
+<body>
+<header class="topbar">
+  <div class="logo"><span class="mark" aria-hidden="true">qo</span><span>Voynich <i class="bar">|</i> <span class="who">Alejo Malia</span></span></div>
+  <nav class="mainnav">
+    <a href="#automaton" data-view="automaton" class="on">Automaton</a>
+    <a href="#stairway" data-view="stairway">Stairway</a>
+    <a href="#author" data-view="author">Author</a>
+    <a href="#data" data-view="data">Data</a>
+    <a href="#paper" data-view="paper">Paper</a>
+    <a href="#sources" data-view="sources">Sources</a>
+  </nav>
+  <div class="right">
+    <div class="seg" role="group" aria-label="Script">
+      <button data-script="eva" class="on" title="Show the transliteration (EVA letters)">EVA</button>
+      <button data-script="voynich" title="Show the manuscript's own glyphs"><span class="vy">t</span></button>
+    </div>
+    <a class="gh" title="Source code on GitHub" aria-label="GitHub repository" href="https://github.com/AlejoMalia/Voynich" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main>
+  <!-- ============================== AUTOMATON -->
+  <section id="automaton" class="view on">
+    <div class="toolbar card">
+      <div class="picker" id="picker">
+        <button class="picker-btn" id="picker-btn" aria-haspopup="dialog" title="Choose a page">
+          <span class="pk-id" id="pk-id">f25v</span><span class="pk-sub" id="pk-sub" hidden></span>
+          <svg viewBox="0 0 12 12" class="chev"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+        <div class="picker-pop" id="picker-pop" hidden role="dialog" aria-label="Choose a page">
+          <div class="pp-head">
+            <input id="pp-search" type="search" placeholder="Search folio, e.g. f75r" autocomplete="off">
+            <div class="pp-filters" id="pp-filters"></div>
+          </div>
+          <div class="pp-grid" id="pp-grid"></div>
+          <div class="pp-legend"><span><i class="la"></i>Language A</span><span><i class="lb"></i>Language B</span><span class="muted">Hover a page to see its scribe and topic</span></div>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="icon" id="restart" title="Restart page"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="play" id="play" title="Play / pause"><svg viewBox="0 0 24 24" id="play-ico"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+        <button class="icon" id="stepf" title="One step"><svg viewBox="0 0 24 24"><path d="M6 5v14l9-7z" fill="currentColor"/><rect x="16" y="5" width="2.6" height="14" rx="1" fill="currentColor"/></svg></button>
+      </div>
+      <div class="speed"><span>Speed</span><input id="speed" type="range" min="1" max="30" value="6"><b id="speed-v">6</b><span class="muted">steps/s</span></div>
+      <button class="icon toggle on" id="sound" title="Sound on/off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <div class="chips" id="meta"></div>
+    </div>
+
+    <div class="stage">
+      <div class="card wheel-card">
+        <svg id="wheel" viewBox="-270 -270 540 540" aria-label="The wheel of the automaton"></svg>
+        <div class="wordbar" id="wordbar"></div>
+        <div class="legend">
+          <span><i style="background:var(--head)"></i>head · first turn</span>
+          <span><i style="background:var(--tail)"></i>tail · after the silent crossing</span>
+          <span><i style="background:var(--space)"></i>space · hour 4</span>
+        </div>
+      </div>
+      <div class="card text-card">
+        <div class="card-head"><h3>Page text</h3><span class="muted" id="progress-t"></span></div>
+        <div class="progress"><div id="progress"></div></div>
+        <div id="text" class="text"></div>
+        <div class="card-head sub"><h3>Coordinates</h3><span class="muted">current line · click any sign to jump there</span></div>
+        <div class="readout" id="now"></div>
+        <div class="tape" id="tape"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== STAIRWAY -->
+  <section id="stairway" class="view">
+    <div class="intro">
+      <h1>The stairway of signs</h1>
+      <p id="stair-lead"></p>
+    </div>
+    <div class="stair-info" id="stair-info">Hover a sign or a link to highlight it; click to keep it selected.</div>
+    <svg id="stair"></svg>
+    <div id="stair-legend" class="legend wrap"></div>
+    <p class="note">Arcs above the line go <b>down</b> the stairway (the order is kept); dashed arcs below go <b>up</b> (the order is broken). Width = share of all links between consecutive signs. Every link starts and ends at the centre of the side of a square.</p>
+  </section>
+
+  <!-- ============================== AUTHOR -->
+  <section id="author" class="view">
+    <div class="au-head">
+      <div class="intro">
+        <h1>Author</h1>
+        <p id="au-intro"></p>
+      </div>
+      <img class="portrait" src="assets/regiomontanus.jpg" alt="Portrait of Johannes Regiomontanus (19th-century engraving)">
+    </div>
+    <div class="tiles" id="au-facts"></div>
+    <nav class="subnav" id="au-nav"></nav>
+    <div id="au-list"></div>
+    <p class="au-key"><span class="tag">D</span> documented: stated in a period source or measured &nbsp;·&nbsp; <span class="tag">H</span> hypothesis: the author's proposal, not yet proven</p>
+  </section>
+
+  <!-- ============================== DATA -->
+  <section id="data" class="view">
+    <div class="intro">
+      <h1>Data</h1>
+      <p>The measurements of the paper, made with the manuscript's own glyphs (ZL3b transliteration). All values are measured (D) unless marked.</p>
+    </div>
+    <nav class="subnav" id="subnav"></nav>
+    <div class="dsec" id="d-overview" data-title="Overview"><div class="tiles" id="tiles"></div></div>
+    <div class="dsec card" id="d-timeline" data-title="Timeline"><h3>Timeline by layers, 1400 – today</h3><p class="sub">Each line is a documented stretch in the history of the manuscript, from the skin of the parchment to Yale University.</p><svg class="chart" id="ch-timeline"></svg></div>
+    <div class="dsec card" id="d-wheel" data-title="Ladder to wheel"><h3>From the ladder to the wheel: the 12 positions and the glyphs that fall in each</h3><p class="sub">Variants that count as one sign: p = t, f = k; ch, sh, cth, ckh, cph, cfh are one sign each; repeated e e / i i = one stroke. Left, the 12 positions in order; right, the same ladder folded into a wheel: q at 1, the space at 4, y at 12.</p><div class="two"><svg class="chart" id="ch-ladder"></svg><svg class="chart" id="ch-fold"></svg></div></div>
+    <div class="dsec card" id="d-ab" data-title="A and B rotation"><h3>Two styles, one wheel: how A and B rotate</h3><p class="sub">Currier's two "languages" use the same wheel, the same blocks and the same engagement. What changes is where the long run goes: A makes long heads and short tails, B short heads and long tails. A typical two-turn word of each, played on the wheel.</p><div class="ab" id="ab"></div></div>
+    <div class="dsec card" id="d-matrix" data-title="The machine"><h3>The machine: which steps the wheel allows</h3><p class="sub">Row = starting position, column = arrival; colour = share of exits; × = the 18 forbidden steps (never seen although chance expects 5 or more).</p><svg class="chart" id="ch-matrix"></svg></div>
+    <div class="dsec card" id="d-turns" data-title="Turns"><h3>Every word makes at least one full turn</h3><p class="sub">Share of words by number of full turns of the needle.</p><div class="keys"><span><i style="background:var(--head)"></i>Language A</span><span><i style="background:var(--tail)"></i>Language B</span></div><svg class="chart" id="ch-turns"></svg></div>
+    <div class="dsec card" id="d-reset" data-title="Line reset"><h3>The line resets the wheel</h3><p class="sub">How much the first sign of a word depends on the last sign of the previous word, in times chance (log scale). Inside the line the link is strong; from one line to the next it disappears.</p><svg class="chart" id="ch-reset"></svg></div>
+    <div class="dsec card" id="d-errors" data-title="Scribes"><h3>Errors in transfer to paper, by scribe</h3><p class="sub">Steps the wheel hardly allows (under 0.5 % of the exits of their position), per 1,000 steps. Each scribe keeps a rate of their own; the wheel underneath is the same for all.</p><svg class="chart" id="ch-errors"></svg></div>
+    <div class="dsec card" id="d-langs" data-title="Languages"><h3>No language can replace it</h3><p class="sub">Bits per step with the wheel's table (less = closer to the manuscript). For each period language, the best of 30 searches for a letter-to-position assignment.</p><svg class="chart" id="ch-langs"></svg>
+      <h3 class="h3b">Nor the shape of the word: full turns each word makes on the wheel</h3><p class="sub">The manuscript fits almost every word into two turns; no substituted language does (best of 300 assignments per language).</p><svg class="chart" id="ch-shape"></svg></div>
+    <div class="dsec card" id="d-layers" data-title="Layers"><h3>The machine by layers</h3><p class="sub">Bits per word on unseen pages as each layer of measured rules is added.</p><svg class="chart" id="ch-layers"></svg></div>
+  </section>
+  <!-- ============================== PAPER -->
+  <section id="paper" class="view">
+    <div class="intro"><h1>Paper</h1><p>Regiomontanus and the automaton that dictated the Voynich. Part I is the history; Part II is the 12-position wheel.</p></div>
+    <div class="papers">
+      <a class="paper-tile" href="#" data-link="paper-en"><img src="assets/paper_en.png" alt="First page of the English paper"></a>
+      <a class="paper-tile" href="#" data-link="paper-es"><img src="assets/paper_es.png" alt="Primera página del paper en español"></a>
+    </div>
+  </section>
+
+  <!-- ============================== SOURCES -->
+  <section id="sources" class="view">
+    <div class="intro">
+      <h1>Sources</h1>
+      <p id="src-intro"></p>
+    </div>
+    <nav class="subnav" id="src-nav"></nav>
+    <div id="src-list"></div>
+  </section>
+</main>
+<div class="veil" aria-hidden="true"></div>
+<button class="totop" id="totop" aria-label="Back to top"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div id="tip" class="tip"></div>
+<script src="data/voynich-data.js"></script>
+<script src="data/sources.js"></script>
+<script src="data/author.js"></script>
+<script src="../automaton-engine/js/automaton-engine.js"></script>
+<script src="app.js?v=26"></script>
+</body>
+</html>

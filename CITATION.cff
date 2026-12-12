@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: dataset
+title: "Voynich: Regiomontanus and the automaton that dictated the manuscript"
+version: "0.6"
+date-released: 2026-12-12
+authors:
+  - family-names: Malia
+    given-names: Alejo
+doi: 10.5281/zenodo.25125941
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25125941
+repository-code: "https://github.com/AlejoMalia/voynich"
+url: "https://alejomalia.github.io/voynich/"
+license: CC-BY-4.0
+abstract: >-
+  The text of the Voynich manuscript (Beinecke MS 408) behaves like the output
+  of a 12-position wheel that only moves forward, measured with the
+  manuscript's own glyphs. The paper traces the manuscript to the circle of
+  Johannes Küngsperg (Regiomontanus). This repository holds the paper in
+  English and Spanish, an automaton engine in Python and JavaScript, and an
+  interactive website.
+keywords:
+  - Voynich manuscript
+  - Regiomontanus
+  - automaton
+  - history of science
+  - medieval manuscripts
+  - digital humanities
