@@ -549,6 +549,26 @@
       svgEl('text', { x: lx - 8, y: base + 40, 'text-anchor': 'end', class: 'm' }, s, 'EVA glyphs');
       (w < 560 ? ['Inside a word the needle only moves forward;', 'past 12 it returns to 1 (one turn), like a clock hand.'] : ['Inside a word the needle only moves forward; past 12 it returns to 1 (one turn), like the hand of a clock.']).forEach((t, k) => svgEl('text', { x: w < 560 ? 8 : lx, y: base + 140 + k * 17, class: 'm' }, s, t));
     }
+    function spaceWheels() {
+      // sign indices in wheel order (3 = space); colour from the measured share of each sign in the head
+      const HEAD12 = { 0: 98, 1: 57, 2: 69, 4: 78, 5: 73, 6: 64, 7: 71, 8: 68, 9: 67, 10: 55, 11: 61 };
+      const HEAD4 = { 0: 99, 1: 78, 2: 90, 4: 64, 5: 36, 6: 41, 7: 36, 8: 32, 9: 31, 10: 27, 11: 31 };
+      [['#ch-sp12', [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 3], HEAD12], ['#ch-sp4', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], HEAD4]].forEach(([id, order, HD]) => {
+        const s = $(id); if (!s) return; s.innerHTML = '';
+        const cx = 180, cy = 180, R = 122;
+        svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: '#e3e3df', 'stroke-width': 2 }, s);
+        order.forEach((p, i) => {
+          const a = (Math.PI * 2 * (i + 1)) / 12, x = cx + R * Math.sin(a), y = cy - R * Math.cos(a);
+          const c = svgEl('circle', { cx: x, cy: y, r: 19, fill: p === 3 ? '#d6d6d3' : HD[p] > 50 ? '#1e3b6e' : '#d17a00', class: 'fade' }, s); c.style.transitionDelay = i * 50 + 'ms';
+          svgEl('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-weight': 700, fill: p === 3 ? '#333' : '#f5eedf', class: 'fade', style: p === 3 ? 'font-size:9px' : 'font-family:var(--glyph);font-size:12px' }, s, p === 3 ? 'space' : signText(p));
+          svgEl('text', { x: cx + (R + 34) * Math.sin(a), y: cy - (R + 34) * Math.cos(a) + 4, 'text-anchor': 'middle', class: 'm' }, s, String(i + 1));
+        });
+        const r2 = 70, a0 = Math.PI * 2 * 0.6 / 12, a1 = Math.PI * 2 * 3.3 / 12, mid = id.slice(1) + '-ar';
+        const m = svgEl('marker', { id: mid, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto' }, svgEl('defs', {}, s)); svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#777' }, m);
+        svgEl('path', { d: `M${cx + r2 * Math.sin(a0)},${cy - r2 * Math.cos(a0)} A${r2},${r2} 0 0 1 ${cx + r2 * Math.sin(a1)},${cy - r2 * Math.cos(a1)}`, fill: 'none', stroke: '#777', 'stroke-width': 2, 'marker-end': `url(#${mid})` }, s);
+        svgEl('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', class: 'm', style: 'font-size:11px' }, s, 'one direction only');
+      });
+    }
     function foldWheel() {
       const [s, w] = box('#ch-fold', 400), cx = w / 2, cy = 160, R = 120;
       svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: '#e3e3df', 'stroke-width': 2 }, s);
@@ -584,7 +604,7 @@
     }
     const blueScale = (t) => { t = Math.max(0, Math.min(1, t)); const a = [197, 205, 220], b = [30, 59, 110]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`; };
     function charts() {
-      timeline(); matrix(); turns(); ladder(); foldWheel(); shape();
+      timeline(); matrix(); turns(); ladder(); foldWheel(); spaceWheels(); shape();
       hbars('#ch-reset', [['A · inside the line', 21.7, '#1e3b6e', '21.7× chance'], ['A · from one line to the next', 1.0, '#a5b1c5', '1.0×'], ['B · inside the line', 71.9, '#d17a00', '71.9× chance'], ['B · from one line to the next', 1.4, '#ecc999', '1.4×']], { log: true, max: 100, lw: 220, ticks: [[1, '1×'], [10, '10×'], [100, '100×']] });
       const st = V.stats; const order = ['Troyes', 'Paris', 'Arthur', 'Molay', 'Roldan'];
       hbars('#ch-errors', order.filter((k) => st.scribe_errors_per_mille[k]).map((k) => [`${k} · Hand ${HAND_N[k]}`, st.scribe_errors_per_mille[k], blueScale(st.scribe_errors_per_mille[k] / 10), st.scribe_errors_per_mille[k] + ' ‰']), { lw: 160, max: 10 });
@@ -607,7 +627,7 @@
       addEventListener('scroll', spy, { passive: true }); spy();
       let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if ($('#data').classList.contains('on')) charts(); }, 200); });
     }
-    function relabel() { if (built) { matrix(); ladder(); foldWheel(); AB.relabel(); } }
+    function relabel() { if (built) { matrix(); ladder(); foldWheel(); spaceWheels(); AB.relabel(); } }
     return { draw, relabel };
   })();
 
