@@ -621,21 +621,32 @@
       });
     }
     function matrix() {
-      const st = V.stats, F = new Set(st.forbidden.map(([a, b]) => a * 12 + b)), lw = innerWidth <= 760 ? 40 : 52, cs = Math.min(36, Math.floor((Math.max($('#ch-matrix').clientWidth, 280) - lw - 4) / 12)), [s, w] = box('#ch-matrix', 12 * cs + 40), nf = cs < 30 ? 9 : 10.5;
+      const small = innerWidth <= 760, st = V.stats, F = new Set(st.forbidden.map(([a, b]) => a * 12 + b)), lw = small ? 40 : 60, W = Math.max($('#ch-matrix').clientWidth, 280);
+      const cw = (W - lw - 2) / 12, ch = small ? 27 : 38, top = 26, foot = small ? 74 : 48, [s] = box('#ch-matrix', top + 12 * ch + foot);   // the grid takes the whole width
       const lab = (p) => (p === 3 ? 'sp' : signText(p));
-      for (let j = 0; j < 12; j++) svgEl('text', { x: lw + j * cs + cs / 2, y: 16, 'text-anchor': 'middle', class: 'm', style: (j === 3 ? '' : 'font-family:var(--glyph);') + (cs < 30 ? 'font-size:' + (j === 4 || j === 2 || j === 10 ? 8.5 : 11) + 'px' : (j === 3 ? '' : 'font-size:14px')) }, s, lab(j));
+      const star = (x, y, r, fill, to) => svgEl('path', { d: 'M' + Array.from({ length: 10 }, (_, k) => { const t = k * Math.PI / 5, q = k % 2 ? r * 0.45 : r; return `${(x + q * Math.sin(t)).toFixed(2)},${(y - q * Math.cos(t)).toFixed(2)}`; }).join(' L') + ' Z', fill }, to);   // the highest shares, 80 % or more
+      const cross = (x, y, r, to) => svgEl('path', { d: `M${x - r},${y - r} L${x + r},${y + r} M${x + r},${y - r} L${x - r},${y + r}`, stroke: '#d64040', 'stroke-width': small ? 2 : 2.8, 'stroke-linecap': 'round' }, to);
+      for (let j = 0; j < 12; j++) svgEl('text', { x: lw + j * cw + cw / 2, y: 16, 'text-anchor': 'middle', class: 'm', style: (j === 3 ? '' : 'font-family:var(--glyph);') + (small ? 'font-size:' + (j === 4 || j === 2 || j === 10 ? 8.5 : 11) + 'px' : (j === 3 ? '' : 'font-size:14px')) }, s, lab(j));
       for (let i = 0; i < 12; i++) {
-        svgEl('text', { x: lw - 10, y: 26 + i * cs + cs / 2 + 4, 'text-anchor': 'end', class: 'm', style: i === 3 ? '' : 'font-family:var(--glyph);font-size:14px' }, s, lab(i));
+        const y = top + i * ch;
+        svgEl('text', { x: lw - 12, y: y + ch / 2 + 5, 'text-anchor': 'end', class: 'm', style: i === 3 ? '' : 'font-family:var(--glyph);font-size:' + (small ? 11 : 14) + 'px' }, s, lab(i));
         for (let j = 0; j < 12; j++) {
-          const v = st.matrix[i][j], g = svgEl('g', { class: 'fade' }, s); g.style.transitionDelay = (i + j) * 25 + 'ms';
-          svgEl('rect', { x: lw + j * cs + 1, y: 26 + i * cs + 1, width: cs - 2, height: cs - 2, rx: 4, fill: '#1e3b6e', 'fill-opacity': Math.min(1, v / 0.35).toFixed(2), stroke: '#eeeeea' }, g);
-          if (F.has(i * 12 + j)) svgEl('text', { x: lw + j * cs + cs / 2, y: 26 + i * cs + cs / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, fill: '#d64040' }, g, '×');
-          else if (v >= 0.15) svgEl('text', { x: lw + j * cs + cs / 2, y: 26 + i * cs + cs / 2 + 4, 'text-anchor': 'middle', 'font-size': nf, fill: v / 0.35 >= 0.6 ? '#f5eedf' : '#1c1604', 'font-weight': 600 }, g, Math.round(100 * v));
+          const v = st.matrix[i][j], x = lw + j * cw, g = svgEl('g', { class: 'fade' }, s); g.style.transitionDelay = (i + j) * 25 + 'ms';
+          svgEl('rect', { x: x + 1.5, y: y + 1.5, width: cw - 3, height: ch - 3, rx: small ? 4 : 6, fill: '#1e3b6e', 'fill-opacity': Math.min(1, v / 0.35).toFixed(2), stroke: '#eeeeea' }, g);
+          if (F.has(i * 12 + j)) cross(x + cw / 2, y + ch / 2, small ? 4.5 : 7, g);
+          else if (v >= 0.15) { const top80 = !small && v >= 0.8; if (top80) star(x + cw / 2 - 7.5, y + ch / 2, 6.5, '#f5eedf', g);
+            svgEl('text', { x: x + cw / 2 + (top80 ? 6.5 : 0), y: y + ch / 2 + (small ? 4 : 4.5), 'text-anchor': 'middle', fill: v / 0.35 >= 0.6 ? '#f5eedf' : '#1c1604', 'font-weight': 600 }, g, Math.round(100 * v)); }
           g.addEventListener('mousemove', (e) => showTip(e, `<b>${E.NAMES[i]} → ${E.NAMES[j]}</b><br>${(100 * v).toFixed(2)} % of the exits of ${E.NAMES[i]}${F.has(i * 12 + j) ? '<br>forbidden step' : ''}`)); g.addEventListener('mouseleave', hideTip);
         }
       }
-      const lx = lw + 12 * cs + 30;
-      if (w - lx > 220) [['× forbidden step (18 of 144)', '#d64040'], ['number = % of exits (shown if ≥ 15 %)', 'var(--muted)'], ['darker = more frequent', 'var(--muted)']].forEach(([t, c], k) => svgEl('text', { x: lx, y: 44 + k * 22, fill: c }, s, t));
+      const key = [['forbidden step (18 of 144)', '#d64040'], ...(small ? [] : [['highest, 80 % or more', 'var(--muted)']]), ['number = % of exits (shown if ≥ 15 %)', 'var(--muted)'], ['darker = more frequent', 'var(--muted)']], ky = top + 12 * ch;
+      const mark = (k, x, y) => { if (k === 0) cross(x, y, small ? 4.5 : 6, s); if (k === 1 && !small) star(x + 2, y, 6.5, 'var(--muted)', s); }, room = small ? 12 : 16;
+      const ts = key.map(([t, c]) => svgEl('text', { x: 0, y: 0, fill: c }, s, t)), ws = ts.map((t) => t.getBBox().width), lead = (k) => (k < (small ? 1 : 2) ? room : 0), gap = 36;
+      let x = lw + (W - lw - ws.reduce((a, b) => a + b, 0) - 2 * room - gap * 3) / 2;
+      ts.forEach((t, k) => {
+        const px = small ? (W - ws[k] + lead(k)) / 2 : x + lead(k), py = small ? ky + 26 + k * 18 : ky + 34;
+        t.setAttribute('x', px); t.setAttribute('y', py); mark(k, px - room + (small ? 2 : 3), py - 4.5); x = px + ws[k] + gap;
+      });
       if ($('#d-matrix').classList.contains('seen')) requestAnimationFrame(() => $('#d-matrix').classList.add('seen'));
     }
     function turns() {
@@ -891,7 +902,14 @@
       A.groups.forEach((g, i) => {
         const sec = h('div', 'card src-group au-group', list); sec.id = 'au-' + i;
         h('h3', '', sec, g.title);
-        h('ul', 'au-items', sec, g.items.map(([k, t]) => `<li><span class="tag ${k === 'H' ? 'h' : 'd'}" title="${k === 'H' ? 'hypothesis' : 'documented'}">${k}</span><span>${t}</span></li>`).join(''));
+        const list2 = (items) => h('ul', 'au-items', sec, items.map(([k, t]) => `<li><span class="tag ${k === 'H' ? 'h' : 'd'}" title="${k === 'H' ? 'hypothesis' : 'documented'}">${k}</span><span>${t}</span></li>`).join(''));
+        list2(g.items);
+        if (g.life) h('ol', 'au-life', sec, g.life.map(([d, p, t, on]) => `<li class="${on ? 'on' : ''}"><b>${d}</b><span class="pl">${p}</span><span>${t}</span></li>`).join(''));
+        if (g.spans) h('div', 'au-spans', sec, g.spans.map(([n, a, b, on]) => `<div class="${on ? 'on' : ''}"><span>${n}</span><span class="bar"><i style="left:${a / 0.8}%;width:${(b - a) / 0.8}%"><em>${a} – ${b} years</em></i></span></div>`).join(''));
+        if (g.table) h('div', 'au-table', sec, `<table><thead><tr>${g.table.head.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${g.table.rows.map((r) => `<tr>${r.map((x, i) => `<td data-h="${g.table.head[i]}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+        if (g.lines) h('ol', 'au-lines', sec, g.lines.map(([n, r, v]) => `<li><b>${n}</b><small>${r}</small><span class="bar"><i style="width:${v / 0.2}%"></i></span><em>${v} %</em></li>`).join(''));
+        if (g.after) list2(g.after);
+        if (g.figs) g.figs.forEach(([src, cap]) => h('figure', 'au-fig', sec, `<img src="assets/${src}" alt="" loading="lazy" draggable="false"><figcaption>${cap}</figcaption>`));
         const a = h('a', '', nav, g.short); a.href = '#au-' + i;
         a.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 150, behavior: 'smooth' }); });
       });
