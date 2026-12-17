@@ -344,8 +344,8 @@
     const SQ = 38, n = S.order.length, rk = Object.fromEntries(S.order.map((x, i) => [x, i]));
     const NOTE = {   // one line each
       line: 'Arcs above the line go <b>down</b> the stairway (the order is kept); dashed arcs below go <b>up</b> (the order is broken). Width = share of all links between consecutive signs.',
-      steps: 'Solid arrows go <b>down</b> the stairway (the order is kept); dashed arrows go <b>up</b> (the order is broken). Width = share of all links between consecutive signs.',
-      dial: `Clockwise is <b>down</b> the stairway; after rung ${n} comes the first again. Dashed arrows go back <b>up</b>: each starts another turn. Width = share of all links between consecutive signs.`,
+      steps: 'Solid lines go <b>down</b> the stairway (the order is kept); dashed lines go <b>up</b> (the order is broken). Width = share of all links between consecutive signs.',
+      dial: `Clockwise is <b>down</b> the stairway; after rung ${n} comes the first again. Dashed lines go back <b>up</b>: each starts another turn. Width = share of all links between consecutive signs.`,
     };
     let size = '', mode = 'line', G = {}, needle = null, needleDeg = 0;
     const PS = S.order.map((x, i) => i), MG = S.order.map(() => 1);   // live place (in rungs) and size of every square
@@ -354,14 +354,17 @@
       built = true;
       $('#stair-lead').innerHTML = `Inside a word the signs go down a fixed order of ${n} rungs. <b>${S.pct_pairs} %</b> of the pairs of consecutive signs follow it, and <b>${S.pct_words} %</b> of the words only go down from start to end.`;
       const tint = (c) => { const v = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)); return `rgb(${v.map((t) => Math.round(255 - (255 - t) * 0.26)).join(',')})`; };
-      const defs = svgEl('defs', {}, svg), gList = Object.keys(colors), mi = Object.fromEntries(gList.map((g, i) => [g, i]));
-      gList.forEach((g, i) => { const m = svgEl('marker', { id: 'sa' + i, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }, defs); svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: colors[g] }, m); });
+      const defs = svgEl('defs', {}, svg), gList = Object.keys(colors);
+      const pale = (c) => `rgb(${[1, 3, 5].map((k, j) => Math.round(parseInt(c.slice(k, k + 2), 16) * 0.2 + [255, 252, 244][j] * 0.8)).join(',')})`;
+      const blend = (id, c1, c2) => { const g = svgEl('linearGradient', { id, gradientUnits: 'userSpaceOnUse' }, defs); svgEl('stop', { offset: 0.42, 'stop-color': c1 }, g); svgEl('stop', { offset: 0.78, 'stop-color': c2 }, g); return g; };   // the change is centred at 60 %: the sign of departure rules
       const mk = svgEl('marker', { id: 'sa-way', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' }, defs); svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#8b8371' }, mk);
       G.base = svgEl('g', {}, svg); G.arcs = svgEl('g', { class: 'arcs' }, svg); G.flows = svgEl('g', { class: 'flows' }, svg); G.squares = svgEl('g', {}, svg); G.labels = svgEl('g', {}, svg);
-      [...S.links].sort((a, b) => a[2] - b[2]).forEach(([a, b, v]) => {
-        const p = svgEl('path', { class: 'arc', stroke: colors[group[a]], 'stroke-width': (1.2 + 60 * v).toFixed(1), 'stroke-opacity': 0.85, 'marker-end': `url(#sa${mi[group[a]]})` }, G.arcs);
+      [...S.links].sort((a, b) => a[2] - b[2]).forEach(([a, b, v], li) => {
+        /* every line goes from the colour of the sign it leaves to the colour of the sign it reaches */
+        const c1 = colors[group[a]], c2 = colors[group[b]], grads = [blend('lk' + li, c1, c2), blend('lkp' + li, pale(c1), pale(c2))];
+        const p = svgEl('path', { class: 'arc', stroke: `url(#lk${li})`, 'stroke-width': (1.2 + 60 * v).toFixed(1), 'stroke-opacity': 0.85 }, G.arcs);
         const lab = svgEl('text', { class: 'lbl', 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: '#1c1604', stroke: '#efe8d8', 'stroke-width': 4, 'paint-order': 'stroke', opacity: 0 }, G.labels, `${a} → ${b}  ${(100 * v).toFixed(1)} %`);
-        const rec = { p, lab, a, b, v, down: rk[a] < rk[b] }; arcEls.push(rec);
+        const rec = { p, lab, a, b, v, grads, light: `url(#lkp${li})`, down: rk[a] < rk[b] }; arcEls.push(rec);
         p.addEventListener('mouseenter', () => { if (!locked && !hover) focus({ arc: rec }); }); p.addEventListener('mouseleave', () => { if (!locked && !hover) focus(null); });
         p.addEventListener('click', (e) => { e.stopPropagation(); locked = locked && locked.arc === rec ? null : { arc: rec }; focus(locked); });
       });
@@ -471,7 +474,13 @@
       S.order.forEach((x, i) => { const [px, py] = v.at(i); stand(sqEls[x], [px, py, v.scale * MG[i]]); });
       if (v.live) v.live();
       arcEls.forEach((r) => {
-        const [d, lx, ly] = v.arc(rk[r.a], rk[r.b]); r.p.setAttribute('d', d); r.home = lx === undefined ? null : [lx, ly];
+        const [d, lx, ly] = v.arc(rk[r.a], rk[r.b]); r.p.setAttribute('d', d);
+        const q = d.match(/-?[\d.]+/g), ends = { x1: q[0], y1: q[1], x2: q[q.length - 2], y2: q[q.length - 1] };
+        /* 60 % of the way in the colour of departure, 40 % in that of arrival, measured along the curve */
+        const L = r.p.getTotalLength(), vx = ends.x2 - ends.x1, vy = ends.y2 - ends.y1, vv = vx * vx + vy * vy || 1;
+        const [o1, o2] = [0.45, 0.75].map((t) => { const m = r.p.getPointAtLength(L * t); return Math.max(0, Math.min(1, ((m.x - ends.x1) * vx + (m.y - ends.y1) * vy) / vv)); });
+        r.grads.forEach((g) => { for (const k in ends) g.setAttribute(k, ends[k]); g.children[0].setAttribute('offset', o1.toFixed(3)); g.children[1].setAttribute('offset', Math.max(o1, o2).toFixed(3)); });
+        r.home = lx === undefined ? null : [lx, ly];
         if (!settled || r.lab.classList.contains('hi')) { r.len = r.p.getTotalLength(); place(r, r.t || 0.5); }
         if (r.flow) r.flow.forEach((f) => f.setAttribute('d', d));
       });
@@ -560,7 +569,7 @@
       /* solid arrow; inside it, drops of light leave the sign and follow the arrow, each with a long fading tail */
       const flow = (r) => {
         const c = r.p.getAttribute('stroke'), sw = +r.p.getAttribute('stroke-width') * 1.25 + 1, d = r.p.getAttribute('d'), L = Math.max(40, r.p.getTotalLength());
-        const light = `rgb(${[1, 3, 5].map((k, j) => Math.round(parseInt(c.slice(k, k + 2), 16) * 0.2 + [255, 252, 244][j] * 0.8)).join(',')})`;
+        const light = r.light;
         const every = L / Math.max(1, Math.round(L / 150)), dash = !r.down && r.a !== r.b ? { 'stroke-dasharray': '7 5' } : {};
         const drop = (len, w, color, op) => {   // all the layers share the same head
           const p = svgEl('path', { d, class: 'drop', pathLength: L, stroke: color, 'stroke-width': w.toFixed(2), 'stroke-opacity': op, 'stroke-dasharray': `${len} ${every - len}` }, flows);
