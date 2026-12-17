@@ -54,23 +54,47 @@
 
   /* ================================================================ sounds */
   const AC = window.AudioContext || window.webkitAudioContext, buf = {}, raw = {}, URLS = { step: 'assets/button001.mp3', reset: 'assets/restart001.mp3' };
-  let actx = null;
+  /* Browsers put an idle audio context to sleep, and some report it as "running" while it stays silent (its clock stops, or the
+   * output device changed). So the context is replaced by a fresh one after a pause, and watched while it plays. */
+  const IDLE_MS = 20000;
+  let actx = null, lastSound = 0, clockSeen = 0, clockAt = 0;
   Object.entries(URLS).forEach(([k, u]) => fetch(u).then((r) => r.arrayBuffer()).then((x) => { raw[k] = x; if (actx) decode(k); }).catch(() => {}));
   function decode(k) { if (!raw[k] || buf[k]) return; actx.decodeAudioData(raw[k].slice(0)).then((d) => { buf[k] = d; }).catch(() => {}); }
+  function freshContext() {
+    const old = actx; actx = new AC(); clockAt = 0; lastSound = performance.now();
+    if (old && old.state !== 'closed') old.close().catch(() => {});
+    Object.keys(URLS).forEach(decode);   // decoded sounds are kept: they work in any context
+  }
   function unlock() {
     if (!AC) return;
-    if (!actx) { actx = new AC(); Object.keys(URLS).forEach(decode); }
-    if (actx.state !== 'running') actx.resume();
+    if (!actx || actx.state === 'closed' || (!playing && performance.now() - lastSound > IDLE_MS)) freshContext();
+    if (actx.state !== 'running') actx.resume().catch(() => {});
     const s0 = actx.createBufferSource(); s0.buffer = actx.createBuffer(1, 1, 22050); s0.connect(actx.destination); s0.start(0);
   }
+  function healthy() {   // is the context running and is its clock moving?
+    if (!actx) return false;
+    if (actx.state !== 'running') { if (actx.state === 'closed') freshContext(); actx.resume().catch(() => {}); clockAt = 0; return false; }
+    const now = performance.now();
+    if (!clockAt) { clockAt = now; clockSeen = actx.currentTime; return true; }
+    if (now - clockAt > 1000) {
+      const stuck = actx.currentTime - clockSeen < 0.05;
+      clockAt = now; clockSeen = actx.currentTime;
+      if (stuck) { freshContext(); actx.resume().catch(() => {}); return false; }
+    }
+    return true;
+  }
   ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, unlock, { capture: true, passive: true }));
+  const wake = () => { clockAt = 0; if (actx && !document.hidden && actx.state !== 'running' && actx.state !== 'closed') actx.resume().catch(() => {}); };
+  document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
   const fallback = Object.fromEntries(Object.entries(URLS).map(([k, u]) => [k, Array.from({ length: 6 }, () => new Audio(u))]));
   let fbi = 0;
   function sound(kind, delayMs = 0, vol = 0.5) {
     if (!soundOn) return;
-    if (actx && actx.state === 'running' && buf[kind]) {
+    const ok = healthy(); lastSound = performance.now();
+    if (ok && buf[kind]) {
       const src = actx.createBufferSource(), g = actx.createGain(); g.gain.value = vol;
       src.buffer = buf[kind]; src.connect(g).connect(actx.destination); src.start(actx.currentTime + delayMs / 1000);
+      src.onended = () => { src.disconnect(); g.disconnect(); };
       return;
     }
     const el = fallback[kind][fbi++ % 6]; el.volume = vol;
@@ -317,55 +341,227 @@
     const colors = Object.fromEntries(Object.entries(S.colors).map(([g, c]) => [GROUP_EN[g] || g, c]));
     const svg = $('#stair'), info = $('#stair-info');
     const sqEls = {}, arcEls = [];
-    function draw() {
-      if (built) { arcEls.forEach(({ p, down, a, b }) => { if (down || a === b) { p.classList.remove('draw'); void p.getBBox(); p.classList.add('draw'); } }); return; }
+    const SQ = 38, n = S.order.length, rk = Object.fromEntries(S.order.map((x, i) => [x, i]));
+    const NOTE = {   // one line each
+      line: 'Arcs above the line go <b>down</b> the stairway (the order is kept); dashed arcs below go <b>up</b> (the order is broken). Width = share of all links between consecutive signs.',
+      steps: 'Solid arrows go <b>down</b> the stairway (the order is kept); dashed arrows go <b>up</b> (the order is broken). Width = share of all links between consecutive signs.',
+      dial: `Clockwise is <b>down</b> the stairway; after rung ${n} comes the first again. Dashed arrows go back <b>up</b>: each starts another turn. Width = share of all links between consecutive signs.`,
+    };
+    let mode = 'line', G = {}, needle = null, needleDeg = 0;
+    const PS = S.order.map((x, i) => i), MG = S.order.map(() => 1);   // live place (in rungs) and size of every square
+    function draw() { if (!built) build(); layout(false); }
+    function build() {
       built = true;
-      $('#stair-lead').innerHTML = `Inside a word the signs go down a fixed order of ${S.order.length} rungs. <b>${S.pct_pairs} %</b> of the pairs of consecutive signs follow it, and <b>${S.pct_words} %</b> of the words only go down from start to end.`;
-      const sq = 38, gap = 9, step = sq + gap, x0 = 14, n = S.order.length, Wd = x0 * 2 + n * step - gap, y0 = 330, H = 560, maxd = (n - 1) * step;
-      svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
-      const rk = Object.fromEntries(S.order.map((x, i) => [x, i])), cx = (x) => x0 + rk[x] * step + sq / 2;
+      $('#stair-lead').innerHTML = `Inside a word the signs go down a fixed order of ${n} rungs. <b>${S.pct_pairs} %</b> of the pairs of consecutive signs follow it, and <b>${S.pct_words} %</b> of the words only go down from start to end.`;
       const tint = (c) => { const v = [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)); return `rgb(${v.map((t) => Math.round(255 - (255 - t) * 0.26)).join(',')})`; };
-      const defs = svgEl('defs', {}, svg);
-      const gList = Object.keys(colors), mi = Object.fromEntries(gList.map((g, i) => [g, i]));
+      const defs = svgEl('defs', {}, svg), gList = Object.keys(colors), mi = Object.fromEntries(gList.map((g, i) => [g, i]));
       gList.forEach((g, i) => { const m = svgEl('marker', { id: 'sa' + i, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }, defs); svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: colors[g] }, m); });
-      svgEl('line', { x1: x0, y1: y0, x2: Wd - x0, y2: y0, stroke: '#e4e4e0', 'stroke-width': 1.5 }, svg);
-      const gA = svgEl('g', {}, svg), gS = svgEl('g', {}, svg), gL = svgEl('g', {}, svg);
-      const arcH = (dx, room) => 26 + (dx / maxd) * room;
+      const mk = svgEl('marker', { id: 'sa-way', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' }, defs); svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#8b8371' }, mk);
+      G.base = svgEl('g', {}, svg); G.arcs = svgEl('g', { class: 'arcs' }, svg); G.flows = svgEl('g', { class: 'flows' }, svg); G.squares = svgEl('g', {}, svg); G.labels = svgEl('g', {}, svg);
       [...S.links].sort((a, b) => a[2] - b[2]).forEach(([a, b, v]) => {
-        const c = colors[group[a]], sw = 1.2 + 60 * v, down = rk[a] < rk[b]; let d, lx, ly;
-        if (a === b) { const x = cx(a), y = y0 - sq / 2; d = `M${x - 8},${y} C${x - 30},${y - 58} ${x + 30},${y - 58} ${x + 8},${y}`; lx = x; ly = y - 52; }
-        else if (down) { const xa = cx(a), xb = cx(b), y = y0 - sq / 2, hh = arcH(xb - xa, 330); d = `M${xa},${y} C${xa},${y - hh} ${xb},${y - hh} ${xb},${y}`; lx = (xa + xb) / 2; ly = y - hh * 0.75 - 6; }
-        else { const xa = cx(a), xb = cx(b), y = y0 + sq / 2, hh = arcH(xa - xb, 190); d = `M${xa},${y} C${xa},${y + hh} ${xb},${y + hh} ${xb},${y}`; lx = (xa + xb) / 2; ly = y + hh * 0.75 + 16; }
-        const p = svgEl('path', { d, class: 'arc', stroke: c, 'stroke-width': sw.toFixed(1), 'stroke-opacity': 0.85, 'marker-end': `url(#sa${mi[group[a]]})` }, gA);
-        const len = p.getTotalLength();
-        if (!down && a !== b) p.style.strokeDasharray = '7 5'; else { p.style.strokeDasharray = len; p.style.strokeDashoffset = len; p.classList.add('draw'); }
-        const lab = svgEl('text', { x: lx, y: ly, class: 'lbl', 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: '#1c1604', stroke: '#efe8d8', 'stroke-width': 4, 'paint-order': 'stroke', opacity: 0 }, gL, `${a === b ? a + ' → ' + a : a + ' → ' + b}  ${(100 * v).toFixed(1)} %`);
-        const rec = { p, lab, a, b, v, down }; arcEls.push(rec);
-        p.addEventListener('mouseenter', () => focus({ arc: rec })); p.addEventListener('mouseleave', () => focus(locked));
+        const p = svgEl('path', { class: 'arc', stroke: colors[group[a]], 'stroke-width': (1.2 + 60 * v).toFixed(1), 'stroke-opacity': 0.85, 'marker-end': `url(#sa${mi[group[a]]})` }, G.arcs);
+        const lab = svgEl('text', { class: 'lbl', 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: '#1c1604', stroke: '#efe8d8', 'stroke-width': 4, 'paint-order': 'stroke', opacity: 0 }, G.labels, `${a} → ${b}  ${(100 * v).toFixed(1)} %`);
+        const rec = { p, lab, a, b, v, down: rk[a] < rk[b] }; arcEls.push(rec);
+        p.addEventListener('mouseenter', () => { if (!locked && !hover) focus({ arc: rec }); }); p.addEventListener('mouseleave', () => { if (!locked && !hover) focus(null); });
         p.addEventListener('click', (e) => { e.stopPropagation(); locked = locked && locked.arc === rec ? null : { arc: rec }; focus(locked); });
       });
       S.order.forEach((x, i) => {
-        const c = colors[group[x]], px = x0 + i * step, g = svgEl('g', { class: 'sq' }, gS);
-        svgEl('rect', { x: px, y: y0 - sq / 2, width: sq, height: sq, rx: 6, fill: tint(c), stroke: c, 'stroke-width': 2 }, g);
-        svgEl('text', { x: px + sq / 2, y: y0 + 6, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#1c1604', class: 'gl' }, g, x);
-        svgEl('text', { x: px + sq / 2, y: y0 + sq / 2 + 15, 'text-anchor': 'middle', 'font-size': 10, fill: '#a3a39e' }, g, String(i + 1));
-        sqEls[x] = { g, i };
-        g.addEventListener('mouseenter', () => focus({ sign: x })); g.addEventListener('mouseleave', () => focus(locked));
-        g.addEventListener('click', (e) => { e.stopPropagation(); locked = locked && locked.sign === x ? null : { sign: x }; focus(locked); });
+        const c = colors[group[x]], spot = svgEl('g', { class: 'spot' }, G.squares), g = svgEl('g', { class: 'sq' }, spot);
+        svgEl('rect', { x: -SQ / 2, y: -SQ / 2, width: SQ, height: SQ, rx: 6, fill: tint(c), stroke: c, 'stroke-width': 2 }, g);
+        svgEl('text', { x: 0, y: 6, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#1c1604', class: 'gl' }, g, x);
+        const num = svgEl('text', { 'text-anchor': 'middle', 'font-size': 10, fill: '#a3a39e' }, g, String(i + 1));
+        sqEls[x] = { g, i, spot, num };
+        spot.style.setProperty('--glow', c);
+        g.addEventListener('click', (e) => { e.stopPropagation(); const s = hover || x; locked = locked && locked.sign === s ? null : { sign: s }; focus(locked || (hover ? { sign: hover } : null)); });
       });
-      svg.addEventListener('click', () => { locked = null; focus(null); });
-      $('#stair-legend').innerHTML = gList.map((g) => `<span><i style="background:${colors[g]}"></i>${g}: <span style="font-family:var(--glyph)">${S.order.filter((x) => group[x] === g).join(' ')}</span></span>`).join('');
+      svg.addEventListener('click', () => { locked = null; focus(hover ? { sign: hover } : null); });
+      $('.stair-stage').addEventListener('pointermove', follow); $('.stair-stage').addEventListener('pointerleave', leave);
+      $('#stair-legend').innerHTML = gList.map((g) => `<li><i style="background:${colors[g]}"></i><span>${g}: <span class="gls">${S.order.filter((x) => group[x] === g).join(' ')}</span></span></li>`).join('');
+      $$('[data-stair]').forEach((b) => b.addEventListener('click', () => {
+        if (mode === b.dataset.stair) return;
+        mode = b.dataset.stair; layout(true);
+      }));
+      let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if ($('#stairway').classList.contains('on')) layout(false); }, 150); });
+    }
+
+    /* Geometry of each view: where every square stands and how an arrow joins two of them. */
+    const half = SQ / 2;
+    const VIEW = {
+      line(W, H) {
+        const y = Math.max(168, H * 0.31), step = (W - 28 - SQ) / (n - 1), X = (i) => 14 + half + PS[i] * step, T = (i) => half * MG[i], maxd = (n - 1) * step;
+        return {
+          scale: 1, at: (i) => [X(i), y], num: () => [0, half + 15],
+          locate: (x, yy) => ({ u: (x - 14 - half) / step, off: Math.abs(yy - y), reach: step * 1.5 }),
+          base: () => svgEl('line', { x1: 14, x2: W - 14, y1: y, y2: y, stroke: '#ded6c4', 'stroke-width': 1.5 }, G.base),
+          arc(a, b) {
+            const xa = X(a), xb = X(b);
+            if (a === b) return [`M${xa - 8},${y - T(a)} C${xa - 30},${y - T(a) - 58} ${xa + 30},${y - T(a) - 58} ${xa + 8},${y - T(a)}`, xa, y - T(a) - 52];
+            const up = a > b, k = up ? 1 : -1, hh = 26 + (Math.abs(xb - xa) / maxd) * (up ? 190 : 330), ys = y + k * T(a), ye = y + k * T(b);
+            return [`M${xa},${ys} C${xa},${ys + k * hh} ${xb},${ye + k * hh} ${xb},${ye}`, (xa + xb) / 2, ys + k * hh * 0.75 + (up ? 16 : -6)];
+          },
+        };
+      },
+      steps(W, H, tall) {
+        const sc = tall ? 0.78 : 1, r = half * sc, top = tall ? 70 : 74, dx = (W - 28 - 2 * r) / (n - 1), dy = (H - top - r - 24) / (n - 1), P = (i) => [14 + r + PS[i] * dx, top + PS[i] * dy], T = (i) => r * MG[i];
+        return {
+          scale: sc, at: P, num: () => (tall ? [-half - 11, 4] : [0, half + 15]),
+          locate(x, y) { const L = dx * dx + dy * dy, ex = x - 14 - r, ey = y - top; return { u: (ex * dx + ey * dy) / L, off: Math.abs(ex * dy - ey * dx) / Math.sqrt(L), reach: dx * 1.4 }; },
+          base() { G.tread = svgEl('path', { fill: 'none', stroke: '#d8cfba', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, G.base); this.live(); },
+          live() {   // the tread and the riser of every step
+            let d = ''; for (let i = 0; i < n; i++) { const [x, y] = P(i), w = (dx * MG[i]) / 2, yb = y + (r + (tall ? 3 : 21)) * MG[i]; d += `${i ? 'L' : 'M'}${x - w},${yb} L${x + w},${yb} `; }
+            G.tread.setAttribute('d', d);
+          },
+          arc(a, b) {
+            const [xa, ya] = P(a), [xb, yb] = P(b);
+            const ra = T(a), rb = T(b);
+            if (a === b) return [`M${xa - 7 * sc},${ya - ra} C${xa - 24 * sc},${ya - ra - 50 * sc} ${xa + 24 * sc},${ya - ra - 50 * sc} ${xa + 7 * sc},${ya - ra}`, xa, ya - ra - 44 * sc];
+            if (a < b) { const h = 24 + ((b - a) / n) * 70, yc = ya - ra - h; return [`M${xa},${ya - ra} C${xa},${yc} ${xb},${yc} ${xb},${yb - rb}`]; }
+            const yc = ya + ra + 22 + ((a - b) / n) * 110; return [`M${xa},${ya + ra} C${xa},${yc} ${xb},${yc} ${xb},${yb + rb}`];
+          },
+        };
+      },
+      dial(W, H) {
+        const cx = W / 2, cy = H / 2, R = Math.min(H / 2 - 58, 262), sc = Math.min(1, (2 * Math.PI * R / n) * 0.63 / SQ), r = half * sc;
+        const ang = (i) => (2 * Math.PI * (PS[i] + 1)) / n, U = (i) => [Math.sin(ang(i)), -Math.cos(ang(i))], edge = (u) => 1 / Math.max(Math.abs(u[0]), Math.abs(u[1]));
+        const pt = (u, d) => `${(cx + u[0] * d).toFixed(1)},${(cy + u[1] * d).toFixed(1)}`;
+        return {
+          ring: true, locate(x, y) { const t = Math.atan2(x - cx, cy - y) / (2 * Math.PI); return { u: (t < 0 ? t + 1 : t) * n - 1, off: Math.abs(Math.hypot(x - cx, y - cy) - R), reach: 66 }; },
+          scale: sc, at: (i) => { const u = U(i); return [cx + u[0] * R, cy + u[1] * R]; },
+          num: (i) => { const u = U(i), d = half * edge(u) + 13; return [u[0] * d, u[1] * d + 4]; },
+          base() {
+            svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: '#ded6c4', 'stroke-width': 1.5 }, G.base);
+            const t0 = 0.3, t1 = 0.78, ro = R + 46; svgEl('path', { d: `M${pt([Math.sin(t0), -Math.cos(t0)], ro)} A${ro},${ro} 0 0 1 ${pt([Math.sin(t1), -Math.cos(t1)], ro)}`, fill: 'none', stroke: '#8b8371', 'stroke-width': 1.8, 'marker-end': 'url(#sa-way)' }, G.base);
+            if (W > 900) svgEl('text', { x: cx + Math.sin(0.62) * (ro + 14), y: cy - Math.cos(0.62) * (ro + 14), 'font-size': 13, fill: '#6f6857' }, G.base, 'clockwise: down the stairway');
+            needle = svgEl('g', { class: 'st-needle' }, G.base); needle.style.transformOrigin = `${cx}px ${cy}px`; needle.style.transform = `rotate(${needleDeg}deg)`;
+            svgEl('line', { x1: cx, y1: cy + 12, x2: cx, y2: cy - 62, stroke: '#1c1604', 'stroke-width': 3.4, 'stroke-linecap': 'round' }, needle); svgEl('circle', { cx, cy, r: 7, fill: '#1c1604' }, needle);
+          },
+          deg: (i) => (360 * (i + 1)) / n,
+          arc(a, b) {
+            const ua = U(a), ub = U(b), ra = R - r * MG[a] * edge(ua) - 2, rb = R - r * MG[b] * edge(ub) - 2;
+            if (a === b) { const w = 0.05, u1 = [Math.sin(ang(a) - w), -Math.cos(ang(a) - w)], u2 = [Math.sin(ang(a) + w), -Math.cos(ang(a) + w)], v1 = [Math.sin(ang(a) - 0.16), -Math.cos(ang(a) - 0.16)], v2 = [Math.sin(ang(a) + 0.16), -Math.cos(ang(a) + 0.16)];
+              return [`M${pt(u1, ra)} C${pt(v1, ra - 52)} ${pt(v2, ra - 52)} ${pt(u2, ra)}`, cx + ua[0] * (ra - 50), cy + ua[1] * (ra - 50) + 4]; }
+            const gap = Math.abs(a - b) / n, k = 0.24 + 0.62 * Math.min(1, 2 * Math.min(gap, 1 - gap));
+            return [`M${pt(ua, ra)} C${pt(ua, ra * (1 - k))} ${pt(ub, rb * (1 - k))} ${pt(ub, rb)}`];
+          },
+        };
+      },
+    };
+    /* The squares swell under the pointer like the Dock of a Mac: the nearest grows most, its neighbours less, and all make room. */
+    let hover = null, aim = null, raf = 0, settled = false, settleT = 0;
+    const SWELL = 0.62, SPREAD = 1.15;
+    function settle() {   // end of the entrance: arrows become plain lines that can stretch
+      if (settled) return; settled = true; clearTimeout(settleT); svg.classList.remove('moving');
+      arcEls.forEach((r) => { r.p.classList.remove('draw'); r.p.style.strokeDashoffset = 0; if (r.down || r.a === r.b) r.p.style.strokeDasharray = 'none'; });
+    }
+    function paint() {
+      const v = G.view;
+      S.order.forEach((x, i) => { const [px, py] = v.at(i); sqEls[x].spot.style.transform = `translate(${px}px, ${py}px) scale(${v.scale * MG[i]})`; });
+      if (v.live) v.live();
+      arcEls.forEach((r) => {
+        const [d, lx, ly] = v.arc(rk[r.a], rk[r.b]); r.p.setAttribute('d', d); r.home = lx === undefined ? null : [lx, ly];
+        if (!settled || r.lab.classList.contains('hi')) { r.len = r.p.getTotalLength(); place(r, r.t || 0.5); }
+        if (r.flow) r.flow.forEach((f) => f.setAttribute('d', d));
+      });
+      spread();
+    }
+    function targets() {
+      const pos = S.order.map((x, i) => i), mag = pos.map(() => 1);
+      if (!aim) return [pos, mag];
+      const { u, p } = aim, ring = G.view.ring, k = ring ? ((Math.round(u) % n) + n) % n : Math.max(0, Math.min(n - 1, Math.round(u))), uu = ring && k - u > n / 2 ? u + n : ring && u - k > n / 2 ? u - n : u;
+      const dist = (i) => { const d = Math.abs(i - uu); return ring ? Math.min(d, Math.abs(n - d)) : d; };
+      const ex = pos.map((i) => SWELL * p * Math.exp(-(dist(i) ** 2) / (2 * SPREAD * SPREAD))), less = ex.reduce((a, b) => a + b, 0) / n;
+      ex.forEach((e, i) => { mag[i] = 1 + e - less; });
+      const at = uu + (k - uu) * mag[k]; pos[k] = at;   // the point under the pointer stays under the pointer
+      const walk = (dir, steps) => { let c = at, prev = k; for (let j = 1; j <= steps; j++) { const raw = k + dir * j, i = ((raw % n) + n) % n; c += dir * (mag[prev] + mag[i]) / 2; pos[i] = i + (c - raw); prev = i; } };
+      if (ring) { walk(1, Math.floor(n / 2)); walk(-1, Math.ceil(n / 2) - 1); } else {
+        walk(1, n - 1 - k); walk(-1, k);
+        const push = pos[0] < -0.25 ? Math.min(-0.25 - pos[0], 0.3) : pos[n - 1] > n - 0.75 ? -Math.min(pos[n - 1] - n + 0.75, 0.3) : 0;
+        if (push) pos.forEach((c, i) => { pos[i] = c + push; });
+      }
+      return [pos, mag];
+    }
+    function tick() {
+      const [pos, mag] = targets(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.24; let rest = 0;
+      for (let i = 0; i < n; i++) { const a = pos[i] - PS[i], b = mag[i] - MG[i]; PS[i] += a * calm; MG[i] += b * calm; rest = Math.max(rest, Math.abs(a), Math.abs(b)); }
+      if (rest < 0.002) { for (let i = 0; i < n; i++) { PS[i] = pos[i]; MG[i] = mag[i]; } }
+      paint(); raf = rest < 0.002 ? 0 : requestAnimationFrame(tick);
+    }
+    function follow(e) {
+      if (e.pointerType === 'touch' || svg.classList.contains('moving')) return;
+      settle();
+      const m = svg.getScreenCTM().inverse(), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m), { u, off, reach } = G.view.locate(q.x, q.y);
+      const inside = G.view.ring || (u > -1 && u < n), near = inside ? Math.max(0, 1 - off / reach) : 0, p = near * near * (3 - 2 * near);
+      aim = p > 0.01 ? { u, p: Math.min(1, p * 1.25) } : null;
+      const k = G.view.ring ? ((Math.round(u) % n) + n) % n : Math.round(u), name = aim && off < reach * 0.5 && k >= 0 && k < n ? S.order[k] : null;
+      if (name !== hover) { hover = name; $$('.hot', svg).forEach((x) => x.classList.remove('hot')); if (name) sqEls[name].spot.classList.add('hot'); if (!locked) focus(name ? { sign: name } : null); }
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+    function leave() { aim = null; hover = null; $$('.hot', svg).forEach((x) => x.classList.remove('hot')); if (!locked) focus(null); if (settled && !raf) raf = requestAnimationFrame(tick); }
+    /* label of an arrow: at its fixed place, or at a share t of its length */
+    function place(r, t) {
+      r.t = t;
+      const m = r.home ? { x: r.home[0], y: r.home[1] } : r.p.getPointAtLength(r.len * t);
+      r.lab.setAttribute('x', m.x); r.lab.setAttribute('y', r.home ? m.y : m.y + 4);
+    }
+    /* labels that would touch move apart, up or down */
+    function spread() {
+      const set = [];
+      arcEls.filter((r) => r.lab.classList.contains('hi')).map((r) => ({ r, x: +r.lab.getAttribute('x'), y: +r.lab.getAttribute('y'), w: r.lab.textContent.length * 3.3 + 4 })).sort((a, b) => b.y - a.y).forEach((q) => {
+        for (let k = 0; k < 12; k++) { const hit = set.find((o) => Math.abs(o.x - q.x) < o.w + q.w && Math.abs(o.y - q.y) < 15); if (!hit) break; q.y = hit.y - 15.5; }
+        set.push(q); q.r.lab.setAttribute('y', q.y);
+      });
+    }
+    function layout(moving) {
+      const small = innerWidth <= 760;
+      $('#stairway').dataset.mode = mode;
+      $$('[data-stair]').forEach((b) => { const on = b.dataset.stair === mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      $('#stair-note').innerHTML = NOTE[mode];
+      const bw = svg.clientWidth || 1240, bh = svg.clientHeight || 560, ratio = bh / bw;
+      let W = 1335, H = Math.max(470, Math.min(820, 1335 * ratio));
+      if (small) { if (mode === 'line') H = 290; else if (mode === 'steps') { W = 620; H = 900; } else { W = 600; H = 600; } }
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const v = VIEW[mode](W, H, small && mode === 'steps');
+      G.base.innerHTML = ''; needle = null; v.base(); G.view = v;
+      svg.classList.toggle('moving', moving);
+      S.order.forEach((x, i) => { PS[i] = i; MG[i] = 1; const [nx, ny] = v.num(i), q = sqEls[x]; q.num.setAttribute('x', nx); q.num.setAttribute('y', ny); });
+      hover = null; aim = null; paint();
+      arcEls.forEach((r) => {
+        r.p.classList.remove('draw');
+        if (!r.down && r.a !== r.b) { r.p.style.strokeDasharray = '7 5'; r.p.style.strokeDashoffset = 0; } else { r.p.style.strokeDasharray = r.len; r.p.style.strokeDashoffset = r.len; void r.p.getBBox(); r.p.classList.add('draw'); }
+      });
+      settled = false; clearTimeout(settleT); settleT = setTimeout(settle, moving ? 1900 : 1400);
+      G.arcs.classList.remove('in'); void G.arcs.getBoundingClientRect(); G.arcs.classList.add('in');
+      focus(locked);
     }
     function focus(sel) {
       $$('.hi', svg).forEach((n) => n.classList.remove('hi'));
+      $$('.sel', svg).forEach((n) => n.classList.remove('sel'));
+      const picked = !!sel && sel === locked, flows = G.flows; flows.innerHTML = ''; arcEls.forEach((r) => { r.flow = null; });
+      svg.classList.toggle('picked', picked && !!sel.sign);
       arcEls.forEach((r) => r.lab.setAttribute('opacity', 0));
-      if (!sel) { svg.classList.remove('focus'); info.innerHTML = 'Hover a sign or a link to highlight it; click to keep it selected.'; return; }
+      if (!sel) { svg.classList.remove('focus'); info.innerHTML = 'Move over a sign or a link to see where it flows; click to keep it selected.'; return; }
       svg.classList.add('focus');
-      const mark = (r) => { r.p.classList.add('hi'); r.lab.classList.add('hi'); r.lab.setAttribute('opacity', 1); sqEls[r.a].g.classList.add('hi'); sqEls[r.b].g.classList.add('hi'); };
+      /* solid arrow; inside it, drops of light leave the sign and follow the arrow, each with a long fading tail */
+      const flow = (r) => {
+        const c = r.p.getAttribute('stroke'), sw = +r.p.getAttribute('stroke-width') * 1.25 + 1, d = r.p.getAttribute('d'), L = Math.max(40, r.p.getTotalLength());
+        const light = `rgb(${[1, 3, 5].map((k, j) => Math.round(parseInt(c.slice(k, k + 2), 16) * 0.2 + [255, 252, 244][j] * 0.8)).join(',')})`;
+        const every = L / Math.max(1, Math.round(L / 150)), dash = !r.down && r.a !== r.b ? { 'stroke-dasharray': '7 5' } : {};
+        const drop = (len, w, color, op) => {   // all the layers share the same head
+          const p = svgEl('path', { d, class: 'drop', pathLength: L, stroke: color, 'stroke-width': w.toFixed(2), 'stroke-opacity': op, 'stroke-dasharray': `${len} ${every - len}` }, flows);
+          p.style.setProperty('--from', len); p.style.setProperty('--to', len - every); p.style.animationDuration = (every / 115).toFixed(2) + 's'; return p;
+        };
+        const k = Math.min(1, every / 90);
+        r.flow = [svgEl('path', { d, class: 'flow', stroke: c, 'stroke-width': sw.toFixed(1), ...dash }, flows),
+          ...Array.from({ length: 14 }, (_, j) => drop((74 - 5 * j) * k, sw * 0.72, light, 0.1)),   // long tail that fades to nothing
+          drop(13 * k, sw + 2.6, light, 0.16), drop(7 * k, sw + 4.6, light, 0.13)];                // glow of the head
+      };
+      const mark = (r) => { flow(r); place(r, !sel.sign ? 0.5 : r.a === sel.sign ? 0.76 : 0.24);   // near the other end, so labels do not pile up
+        r.p.classList.add('hi'); r.lab.classList.add('hi'); r.lab.setAttribute('opacity', 1); sqEls[r.a].g.classList.add('hi'); sqEls[r.b].g.classList.add('hi'); };
       if (sel.sign) {
         const x = sel.sign, pr = S.profile[x] || {}, st = pr.principio || 0, ins = pr.interior || 0, en = pr.final || 0, t = st + ins + en || 1;
-        sqEls[x].g.classList.add('hi');
-        arcEls.filter((r) => r.a === x || r.b === x).forEach(mark);
+        sqEls[x].g.classList.add('hi'); if (picked) sqEls[x].g.classList.add('sel');
+        if (needle) { const to = G.view.deg(sqEls[x].i); needleDeg += (((to - needleDeg) % 360) + 360) % 360; needle.style.transform = `rotate(${needleDeg}deg)`; }   // always forward
+        arcEls.filter((r) => r.a === x || r.b === x).forEach((r) => mark(r)); spread();
         info.innerHTML = `<b>${x}</b>&nbsp;rung ${sqEls[x].i + 1} · ${group[x]} · ${(S.count[x] || 0).toLocaleString('en')} times · at word start ${Math.round(100 * st / t)} %, inside ${Math.round(100 * ins / t)} %, at word end ${Math.round(100 * en / t)} %`;
       } else {
         const r = sel.arc; mark(r);
@@ -379,6 +575,7 @@
   const TIMELINE = [
     ['Parchment (calfskin vellum, radiocarbon)', 1404, 1438, '#0f1f3b'],
     ['Regiomontanus (Johannes Küngsperg)', 1436, 1476, '#162d54'],
+    ['Creation of the manuscript (hypothesis)', 1467, 1475, '#d17a00'],
     ['Carl Widemann, the seller (sale to Rudolf II, 1599)', 1555, 1637, '#1e3b6e'],
     ['Emperor Rudolf II', 1576, 1612, '#3d5582'],
     ['Jacobus Horčický de Tepenec', 1608, 1622, '#6f7690'],
@@ -603,7 +800,35 @@
       [['1 turn', C[0]], ['2 turns', C[1]], ['3 or more', C[2]]].forEach(([t, c], k) => { svgEl('circle', { cx: lgx + 6 + k * lgs, cy: ly - 4, r: 6, fill: c }, s); svgEl('text', { x: lgx + 18 + k * lgs, y: ly }, s, t); });
     }
     const blueScale = (t) => { t = Math.max(0, Math.min(1, t)); const a = [197, 205, 220], b = [30, 59, 110]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`; };
+    /* three real slips (ZL3b) and their repair by the wheel: [scribe, page, line, written, repaired, changed sign, times elsewhere on the page, in the book] */
+    const FIXES = [['Molay', 'f1r', 17, 'daiy', 'dain', 3], ['Troyes', 'f84r', 40, 'dkedy', 'okedy', 0], ['Arthur', 'f66r', 62, 'akar', 'okar', 0]];
+    function fixes() {
+      const root = $('#fixes'); root.innerHTML = '';
+      const pct = (a, b) => (100 * W.P[a][b]).toFixed(1) + ' %';
+      const block = (card, word, at, ok) => {
+        const g = E.splitGlyphs(word), p = E.wordPositions(word), bad = p.findIndex((x, i) => i && W.isRare(p[i - 1], x));
+        const box = h('div', 'fx-half ' + (ok ? 'ok' : 'no'), card);
+        h('p', 'fx-tag', box, ok ? 'Corrected' : 'As written');
+        h('div', 'fx-word', box, g.map((x, i) => `<span class="${i === at ? 'ch' : ''}">${x}</span>`).join(''));
+        const s = svgEl('svg', { viewBox: '-84 -84 168 168', class: 'fx-wheel', 'aria-hidden': 'true' }, box), xy = (k, r) => { const t = (k + 1) * Math.PI / 6; return [r * Math.sin(t), -r * Math.cos(t)]; };
+        const path = [E.SPACE, ...p, E.SPACE];
+        path.slice(1).map((b, i) => [path[i], b]).sort((m, n) => W.isRare(...m) - W.isRare(...n)).forEach(([a, b]) => { const wrong = W.isRare(a, b), [x1, y1] = xy(a, 51), [x2, y2] = xy(b, 51);
+          svgEl('line', { x1, y1, x2, y2, stroke: wrong ? 'var(--bad)' : 'var(--head)', 'stroke-width': wrong ? 3.4 : 2, 'stroke-opacity': wrong ? 1 : 0.55, 'stroke-linecap': 'round' }, s); });
+        E.NAMES.forEach((n, k) => { const [x, y] = xy(k, 65), used = path.includes(k);
+          svgEl('circle', { cx: x, cy: y, r: 13.5, fill: used ? COLOR(k) : '#ece6d8' }, s);
+          svgEl('text', { x, y: y + 3.6, 'text-anchor': 'middle', 'font-size': script === 'voynich' && k !== 3 ? 13 : k === 3 ? 8 : 10, 'font-weight': 600, fill: used && k !== 3 ? '#f5eedf' : '#1c1604', class: script === 'voynich' && k !== 3 ? 'vg' : '' }, s, k === 3 ? 'space' : signText(k)); });
+        const i = ok ? Math.max(at, 1) : bad;
+        h('p', 'fx-note', box, `<b>${signText(p[i - 1])} → ${signText(p[i])}</b> ${ok ? 'a usual step' : 'a step the wheel hardly allows'}: ${pct(p[i - 1], p[i])} of the exits`.replace(/<b>(.*?)<\/b>/, (m, t) => `<b class="${script === 'voynich' ? 'vg' : ''}">${t}</b>`));
+      };
+      FIXES.forEach(([who, id, ln, a, b, at]) => {
+        const card = h('div', 'fx', root), pg = V.pages.find((p) => p.id === id), n = pg.lines.reduce((s, l) => s + l.w.filter((w) => w === b).length, 0), all = V.pages.reduce((s, p) => s + p.lines.reduce((q, l) => q + l.w.filter((w) => w === b).length, 0), 0);
+        h('h4', '', card, `${who}<small>${id}, line ${ln}</small>`);
+        block(card, a, at, false); block(card, b, at, true);
+        h('p', 'fx-foot', card, `<span class="fx-in">${b}</span> is written ${n} ${n === 1 ? 'time' : 'times'} on this same page and ${all} in the whole manuscript.`);
+      });
+    }
     function charts() {
+      fixes();
       timeline(); matrix(); turns(); ladder(); foldWheel(); spaceWheels(); shape();
       hbars('#ch-reset', [['A · inside the line', 21.7, '#1e3b6e', '21.7× chance'], ['A · from one line to the next', 1.0, '#a5b1c5', '1.0×'], ['B · inside the line', 71.9, '#d17a00', '71.9× chance'], ['B · from one line to the next', 1.4, '#ecc999', '1.4×']], { log: true, max: 100, lw: 220, ticks: [[1, '1×'], [10, '10×'], [100, '100×']] });
       const st = V.stats; const order = ['Troyes', 'Paris', 'Arthur', 'Molay', 'Roldan'];
@@ -627,7 +852,7 @@
       addEventListener('scroll', spy, { passive: true }); spy();
       let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if ($('#data').classList.contains('on')) charts(); }, 200); });
     }
-    function relabel() { if (built) { matrix(); ladder(); foldWheel(); spaceWheels(); AB.relabel(); } }
+    function relabel() { if (built) { fixes(); matrix(); ladder(); foldWheel(); spaceWheels(); AB.relabel(); } }
     return { draw, relabel };
   })();
 
@@ -675,6 +900,13 @@
     }
     return { draw };
   })();
+
+  /* Academia links */
+  const ACADEMIA = {
+    en: 'https://www.academia.edu/183852868/Regiomontanus_and_the_automaton_that_dictated_the_Voynich_Alejo_Malia',
+    es: 'https://www.academia.edu/183853002/Regiomontanus_y_el_aut%C3%B3mata_que_dict%C3%B3_el_Voynich_Alejo_Malia',
+  };
+  $$('[data-academia]').forEach((a) => { const u = ACADEMIA[a.dataset.academia]; if (u) { a.href = u; a.hidden = false; } });
 
   const startView = (location.hash || '#automaton').slice(1);
   show(['stairway', 'author', 'data', 'paper', 'sources'].includes(startView) ? startView : 'automaton');

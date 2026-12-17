@@ -4,15 +4,19 @@
 
 ![Voynich — Regiomontanus and the automaton that dictated the manuscript. Alejo Malia, 2026](assets/banner.jpg)
 
-[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-555)](LICENSE) [![DOI: 10.5281/zenodo.25125941](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25125941-555)](https://doi.org/10.5281/zenodo.25125941) ![Paper: v0.6 · EN / ES](https://img.shields.io/badge/Paper-v0.6%20%C2%B7%20EN%20%2F%20ES-555)
+[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-d17a00?labelColor=d17a00)](LICENSE) [![DOI: 10.5281/zenodo.25125941](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25125941-d17a00?labelColor=d17a00)](https://doi.org/10.5281/zenodo.25125941) ![Paper: v0.6 · EN / ES](https://img.shields.io/badge/Paper-v0.6%20%C2%B7%20EN%20%2F%20ES-d17a00?labelColor=d17a00) ![Sources consulted: 580](https://img.shields.io/badge/Sources%20consulted-580-1e3b6e?labelColor=1e3b6e) ![Studies, editions and books: 74](https://img.shields.io/badge/Studies%2C%20editions%20and%20books-74-1e3b6e?labelColor=1e3b6e) ![Period documents: 44](https://img.shields.io/badge/Period%20documents-44-1e3b6e?labelColor=1e3b6e) ![Archives and collections: 4](https://img.shields.io/badge/Archives%20and%20collections-4-1e3b6e?labelColor=1e3b6e) ![Manuscripts: 254](https://img.shields.io/badge/Manuscripts-254-1e3b6e?labelColor=1e3b6e) ![Data and corpora: 3](https://img.shields.io/badge/Data%20and%20corpora-3-1e3b6e?labelColor=1e3b6e) ![Online resources: 201](https://img.shields.io/badge/Online%20resources-201-1e3b6e?labelColor=1e3b6e)
 
-![Sources consulted: 580](https://img.shields.io/badge/Sources%20consulted-580-555) ![Studies, editions and books: 74](https://img.shields.io/badge/Studies%2C%20editions%20and%20books-74-555) ![Period documents: 44](https://img.shields.io/badge/Period%20documents-44-555) ![Archives and collections: 4](https://img.shields.io/badge/Archives%20and%20collections-4-555) ![Manuscripts: 254](https://img.shields.io/badge/Manuscripts-254-555) ![Data and corpora: 3](https://img.shields.io/badge/Data%20and%20corpora-3-555) ![Online resources: 201](https://img.shields.io/badge/Online%20resources-201-555)
+**Read the paper:** [English (PDF)](papers/Regiomontanus%20and%20the%20automaton%20that%20dictated%20the%20Voynich.pdf) · [Español (PDF)](papers/Regiomontanus%20y%20el%20aut%C3%B3mata%20que%20dict%C3%B3%20el%20Voynich.pdf)
 
-**Read the paper:** [English (PDF)](papers/regiomontanus_and_the_automaton%20-%20Alejo%20Malia.pdf) · [Español (PDF)](papers/regiomontanus_y_el_automata%20-%20Alejo%20Malia.pdf)
+**Visit the website:** [alejomalia.github.io/voynich](https://alejomalia.github.io/voynich/)
+
+> **About the extended version (17 December 2026).** It adds a large amount of research data that had been left out of the paper and that gives more value to the investigation as a whole.
 
 For more than a century the Voynich manuscript (Beinecke Library, MS 408) has been read as a code to crack or a lost language to translate. This research does neither. It treats the text as a **trace left by a machine**, and it measures that machine with nothing but the manuscript's own glyphs.
 
 The result is simple to state: the text behaves like the output of a **12-position wheel that only moves forward**, the kind of hand-turned dial found in fifteenth-century calendars, astrolabes and paper volvelles. The space between words is not the end of the wheel but one of its teeth, at hour 4. Every word makes at least one full turn, almost always two. Eighteen of the 144 possible steps are never taken. Five scribes copied it, each with an error rate of their own, but the wheel underneath is the same for all of them.
+
+![From the ladder to the wheel: on the left, the 12 positions in order with the glyphs that fall in each; on the right, the same ladder folded into the wheel of the automaton](assets/ladder-to-wheel.png)
 
 ## How the research was carried out
 
@@ -37,20 +41,18 @@ The two parts meet in the object itself: the devices of Regiomontanus's circle a
 | `papers/` | The paper in English and Spanish (PDF) |
 | `automaton-engine/python/automaton_engine.py` | The automaton in Python (standard library only) |
 | `automaton-engine/js/automaton-engine.js` | The same automaton in JavaScript (browser and Node) |
-| `web/` | Interactive website: **Automaton**, **Stairway**, **Author**, **Data**, **Paper**, **Sources** |
+| `web/` | Interactive website: **Automaton**, **Stairway**, **Data**, **Author**, **Paper**, **Sources** |
 | `tools/export_web_data.py` | Rebuilds `web/data/voynich-data.js` from a transliteration |
 | `tools/export_sources.py` | Rebuilds the list of sources from the paper's bibliography |
 
-```
-1 q   2 o   3 k/t   4 SPACE   5 ch/sh   6 e   7 d   8 a   9 i   10 n   11 l/r   12 y
-```
+![The stairway of signs: the 28 rungs in order, with the links between consecutive signs](assets/stairway.png)
 
 ### The website
 
 - **Automaton**: choose any page and press play. The needle writes the text step by step, with the word, the sign and its coordinates marked in sync; switch between EVA letters and the manuscript's own glyphs.
 - **Stairway**: the 28-rung order of the signs, with every link drawn and measured.
-- **Author**: what is documented about Johannes Küngsperg and what is proposed.
 - **Data**: the measurements of the paper, from the timeline of owners to the forbidden steps, the rotation of languages A and B, the scribes and the language controls.
+- **Author**: what is documented about Johannes Küngsperg and what is proposed.
 - **Paper** and **Sources**: the paper in English and Spanish, and the full list of what was consulted.
 
 Live site: **https://alejomalia.github.io/voynich/**. Locally, open `web/index.html` in a browser, or serve the repository root with any static server (the root `index.html` redirects to `web/`).

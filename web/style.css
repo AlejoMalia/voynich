@@ -523,3 +523,113 @@ body.v-author .veil { height: 134px; }
 .sp-why { margin: 16px 2px 2px; font-size: 14px; line-height: 1.6; color: var(--ink2); }
 .sp-why b { color: var(--ink); }
 @media (max-width: 760px) { .sp-two { grid-template-columns: 1fr; } .sp-col { padding: 14px 12px 6px; } .sp-rows li { font-size: 13px; } }
+
+/* ---------- v38: script toggle only where there are signs, examples of slips, paper links, about the author */
+body.v-author .topbar .seg, body.v-paper .topbar .seg, body.v-sources .topbar .seg { display: none; }
+.fixes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 14px; }
+.fx { background: rgba(245,238,223,.45); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px; text-align: center; }
+.fx h4 { margin: 0 0 12px; font-size: 18px; }
+.fx h4 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+.fx-half { padding: 12px 8px; border-top: 1px solid var(--line); }
+.fx-tag { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--bad); }
+.fx-half.ok .fx-tag { color: var(--head); }
+.fx-word { display: flex; justify-content: center; gap: 4px; }
+.fx-word span { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 38px; padding: 0 7px; border-radius: 9px; background: var(--card); border: 1px solid var(--line); font: 600 17px/1 var(--mono); }
+.fx-half.no .fx-word .ch { background: var(--bad); border-color: var(--bad); color: #fff; }
+.fx-half.ok .fx-word .ch { background: var(--head); border-color: var(--head); color: #f5eedf; }
+.fx-wheel { display: block; width: 100%; max-width: 210px; height: auto; margin: 10px auto 6px; }
+.fx-note { margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.5; }
+.fx-foot { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); line-height: 1.5; }
+.fx-in { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+body.script-voynich .fx-word span { font-family: var(--glyph); font-weight: 400; font-size: 21px; padding-top: 8px; }
+body.script-voynich .fx-in { font-family: var(--glyph); font-weight: 400; font-size: 17px; }
+.fx .vg { font-family: var(--glyph); font-weight: 400; }
+.paper-item { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.paper-lang { margin: 14px 0 10px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.paper-links { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.paper-links a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+.paper-links a[hidden] { display: none; }
+.paper-links a:hover { background: var(--soft); }
+.paper-links svg, .paper-links img { width: 16px; height: 16px; flex: none; }
+.about { padding: 20px 24px; margin-bottom: 4px; }
+.about h3 { margin: 0 0 8px; }
+.about p { margin: 0; color: var(--ink2); font-size: 15px; line-height: 1.6; }
+#sources .about + .intro { padding-top: 16px; }
+@media (max-width: 980px) { .fixes { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .paper-links a { padding: 7px 11px; font-size: 12.5px; } }
+
+/* ---------- v39: stairway, squares that grow and arrows that flow */
+#stair .sq { transition: opacity .2s, transform .28s cubic-bezier(.3,1.4,.5,1); }
+#stair .sq:hover { transform: scale(1.06); }
+#stair.picked .sq { transform: scale(.95); }
+#stair.picked .sq:hover { transform: scale(1); }
+#stair.picked .sq.sel, #stair.picked .sq.sel:hover { transform: scale(1.1); }
+#stair .flow { fill: none; stroke-linecap: round; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #stair .flow { animation: none; } #stair .sq { transition: opacity .2s; } }
+
+/* ---------- v41: stairway in three views, legend on the left */
+.stair-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.stair-scroll { display: flex; flex: 1; min-width: 0; min-height: 0; }
+#stairway #stair { width: 100%; height: 100%; min-height: 0; margin: 0; }
+.stair-legend { position: absolute; left: 4px; bottom: 0; list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; pointer-events: none; font-size: 13px; line-height: 1.35; color: var(--ink2); }
+.stair-legend li { display: flex; align-items: baseline; gap: 9px; text-align: left; }
+.stair-legend i { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.stair-legend .gls { font-family: var(--glyph); color: var(--ink); }
+.stair-foot { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; margin-top: 10px; }
+#stairway .stair-foot .note { margin: 0; max-width: 1000px; }
+.stair-modes { flex: none; display: inline-flex; gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: var(--shadow); }
+.stair-modes button { width: 38px; height: 34px; border: 0; border-radius: 999px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+.stair-modes button:hover { background: var(--soft); color: var(--ink); }
+.stair-modes button.on { background: var(--ink); color: #f5eedf; }
+.stair-modes svg { width: 19px; height: 19px; }
+#stair.moving .spot { transition: transform .75s cubic-bezier(.5,0,.2,1); }
+#stair .arcs { opacity: 0; }
+#stair .arcs.in { opacity: 1; animation: arcs-in .5s .05s ease both; }
+#stair.moving .arcs.in { animation-delay: .5s; }
+#stair.moving .arc.draw { animation-delay: .5s; }
+@keyframes arcs-in { from { opacity: 0; } to { opacity: 1; } }
+#stair .st-needle { transition: transform .6s cubic-bezier(.3,.9,.4,1); }
+@media (max-width: 760px) {
+  .stair-stage { display: block; }
+  .stair-scroll { display: block; }
+  #stairway[data-mode="steps"] .stair-scroll, #stairway[data-mode="dial"] .stair-scroll { overflow: visible; margin: 6px 0 4px; padding: 0; }
+  #stairway #stair { width: 1020px; height: auto; aspect-ratio: 1335 / 560; }
+  #stairway[data-mode="steps"] #stair { width: 100%; aspect-ratio: 620 / 900; }
+  #stairway[data-mode="dial"] #stair { width: 100%; aspect-ratio: 1; }
+  .stair-legend { position: static; margin: 12px 0 0; }
+  .stair-foot { flex-direction: column; align-items: stretch; gap: 14px; }
+  .stair-modes { align-self: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { #stair.moving .spot, #stair .st-needle { transition: none; } }
+
+/* ---------- v43: selector, legend and note together on the left */
+.stair-side { position: absolute; left: 4px; bottom: 0; display: grid; justify-items: start; gap: 12px; pointer-events: none; }
+.stair-side .stair-modes { pointer-events: auto; padding: 3px; gap: 2px; }
+.stair-side .stair-modes button { width: 30px; height: 27px; }
+.stair-side .stair-modes svg { width: 15px; height: 15px; }
+.stair-side .stair-legend { position: static; margin: 0; }
+#stairway .stair-side .note { margin: 0; font-size: 12.5px; line-height: 1.5; text-align: left; white-space: nowrap; }
+@media (max-width: 760px) { .stair-side { position: static; margin-top: 12px; } .stair-side .stair-modes { align-self: start; } .stair-side .stair-modes button { width: 38px; height: 34px; } .stair-side .stair-modes svg { width: 18px; height: 18px; } }
+@media (max-width: 760px) { #stairway[data-mode="line"] #stair { aspect-ratio: 1335 / 290; } }
+@media (min-width: 761px) and (max-height: 800px) { .stair-side { gap: 8px; } .stair-legend { gap: 2px; } #stairway .stair-side .note { line-height: 1.4; } }
+
+/* ---------- v46: squares swell under the pointer; arrows stay solid and carry drops of light */
+#stair .sq:hover { transform: none; }
+#stair.picked .sq:hover { transform: scale(.95); }
+#stair.picked .sq.sel, #stair.picked .sq.sel:hover { transform: scale(1.1); }
+#stair .spot { transition: filter .25s; }
+#stair.moving .spot { transition: transform .75s cubic-bezier(.5,0,.2,1), filter .25s; }
+#stair .spot.hot { filter: drop-shadow(0 5px 9px color-mix(in srgb, var(--glow) 55%, transparent)); }
+@keyframes flow-in { from { opacity: 0; } to { opacity: 1; } }
+#stair .flow[stroke-dasharray] { stroke-linecap: butt; }
+
+/* ---------- v49: the note of the stairway, one centred line with air below */
+#stairway #stair-note { margin: 22px 0 26px; text-align: center; font-size: clamp(11px, 1.02vw, 13.5px); line-height: 1.5; white-space: nowrap; max-width: none; }
+@media (max-width: 760px) { #stairway #stair-note { white-space: normal; font-size: 13px; margin: 18px 0 0; } }
+@media (min-width: 761px) and (max-height: 800px) { #stairway #stair-note { margin: 14px 0 18px; } }
+
+/* ---------- v50: solid arrows with a fluid inside */
+#stair .flow { animation: flow-in .25s ease both; }
+#stair .drop { fill: none; stroke-linecap: round; pointer-events: none; animation: drop 1.2s linear infinite; }
+@keyframes drop { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: var(--to); } }
+@media (prefers-reduced-motion: reduce) { #stair .drop { animation: none; opacity: 0; } }

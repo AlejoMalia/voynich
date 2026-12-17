@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=jet-brains-mono@600&f[]=epilogue@400,500,700&display=swap">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
 <header class="topbar">
@@ -17,8 +17,8 @@
   <nav class="mainnav">
     <a href="#automaton" data-view="automaton" class="on">Automaton</a>
     <a href="#stairway" data-view="stairway">Stairway</a>
-    <a href="#author" data-view="author">Author</a>
     <a href="#data" data-view="data">Data</a>
+    <a href="#author" data-view="author">Author</a>
     <a href="#paper" data-view="paper">Paper</a>
     <a href="#sources" data-view="sources">Sources</a>
   </nav>
@@ -88,10 +88,19 @@
       <h1>The stairway of signs</h1>
       <p id="stair-lead"></p>
     </div>
-    <div class="stair-info" id="stair-info">Hover a sign or a link to highlight it; click to keep it selected.</div>
-    <div class="stair-scroll"><svg id="stair"></svg></div>
-    <div id="stair-legend" class="legend wrap"></div>
-    <p class="note">Arcs above the line go <b>down</b> the stairway (the order is kept); dashed arcs below go <b>up</b> (the order is broken). Width = share of all links between consecutive signs. Every link starts and ends at the centre of the side of a square.</p>
+    <div class="stair-info" id="stair-info">Move over a sign or a link to see where it flows; click to keep it selected.</div>
+    <div class="stair-stage">
+      <div class="stair-scroll"><svg id="stair"></svg></div>
+      <div class="stair-side">
+        <div class="stair-modes" role="group" aria-label="View of the stairway">
+          <button class="on" data-stair="line" title="In a line" aria-label="In a line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg></button>
+          <button data-stair="steps" title="Step by step" aria-label="Step by step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></svg></button>
+          <button data-stair="dial" title="As a dial" aria-label="As a dial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.6 2.7a10 10 0 1 0 5.7 5.7"/><circle cx="12" cy="12" r="2"/><path d="M13.4 10.6 19 5"/></svg></button>
+        </div>
+        <ul id="stair-legend" class="stair-legend"></ul>
+      </div>
+    </div>
+    <p class="note" id="stair-note"></p>
   </section>
 
   <!-- ============================== AUTHOR -->
@@ -117,24 +126,40 @@
     </div>
     <nav class="subnav" id="subnav"></nav>
     <div class="dsec" id="d-overview" data-title="Overview"><div class="tiles" id="tiles"></div></div>
-    <div class="dsec card" id="d-timeline" data-title="Timeline"><h3>Timeline by layers, 1400 – today</h3><p class="sub">Each line is a documented stretch in the history of the manuscript, from the skin of the parchment to Yale University.</p><svg class="chart" id="ch-timeline"></svg></div>
+    <div class="dsec card" id="d-timeline" data-title="Timeline"><h3>Timeline by layers, 1400 – today</h3><p class="sub">Each line is a documented stretch in the history of the manuscript, from the skin of the parchment to Yale University. The creation, in orange, is the author's proposal: between Regiomontanus's return from Italy and his departure from Nuremberg.</p><svg class="chart" id="ch-timeline"></svg></div>
     <div class="dsec card" id="d-wheel" data-title="Ladder to wheel"><h3>From the ladder to the wheel: the 12 positions and the glyphs that fall in each</h3><p class="sub">Variants that count as one sign: p = t, f = k; ch, sh, cth, ckh, cph, cfh are one sign each; repeated e e / i i = one stroke. Left, the 12 positions in order; right, the same ladder folded into a wheel: q at 1, the space at 4, y at 12.</p><div class="two"><svg class="chart" id="ch-ladder"></svg><svg class="chart" id="ch-fold"></svg></div></div>
     <div class="dsec card" id="d-space" data-title="Where the space goes"><h3>Where does the space go on the wheel?</h3><p class="sub">The same 11 signs in the same order, measured on the whole manuscript (ZL3b, 25,727 words). Only the place of the space changes. Colour: blue if most of the sign's occurrences fall in the head of the word (before the silent crossing), orange if most fall in the tail.</p><div class="sp-two"><div class="sp-col old"><h4>Space at hour 12</h4><p class="muted">the old wheel: the space closes the circle</p><svg class="chart sp-wheel" id="ch-sp12" viewBox="0 0 360 360"></svg><div class="sp-key"><span><i style="background:#1e3b6e"></i>mostly in the head</span><span><i style="background:#d17a00"></i>mostly in the tail</span><span><i style="background:#d6d6d3"></i>space</span></div><ol class="sp-rows"><li><span>1. Odd jumps, whole text (two-pallet escape)</span><b>58.4 %</b></li><li><span>2. Odd jumps inside the word</span><b>64.5 %</b></li><li><span>3. Rank among the 12 possible slots</span><b>10th of 12</b></li><li><span>4. Blind pallet classes = odd/even hours</span><b>8 of 11</b></li><li><span>5. Words with head + tail (silent crossing)</span><b>46.3 %</b></li></ol></div><div class="sp-col new"><h4>Space at hour 4</h4><p class="muted">the wheel as the escapement asks for it</p><svg class="chart sp-wheel" id="ch-sp4" viewBox="0 0 360 360"></svg><div class="sp-key"><span><i style="background:#1e3b6e"></i>mostly in the head</span><span><i style="background:#d17a00"></i>mostly in the tail</span><span><i style="background:#d6d6d3"></i>space</span></div><ol class="sp-rows"><li><span>1. Odd jumps, whole text (two-pallet escape)</span><b>72.5 %</b></li><li><span>2. Odd jumps inside the word</span><b>82.4 %</b></li><li><span>3. Rank among the 12 possible slots</span><b>1st of 12</b></li><li><span>4. Blind pallet classes = odd/even hours</span><b>11 of 11</b></li><li><span>5. Words with head + tail (silent crossing)</span><b>74.4 %</b></li></ol></div></div><p class="sp-why"><b>What moved the space.</b> Period clockwork and automata (the verge-and-foliot escapement, whose wheel pushes two pallets in turn, and the pin drum) suggested looking for two alternating classes of teeth. A blind search over all 1,023 ways of splitting the 11 signs into two classes found {o, e, a, n, y} against {q, k/t, ch/sh, d, i, l/r}, changing class in 82.8 % of the steps inside the word. Those two classes coincide exactly with odd and even hours only if one silent tooth sits between k/t and ch/sh. That silent tooth is the space: placed at each of the 12 slots in turn, the escapement fits best with the space at hour 4 and among the worst at the end, hour 12.</p></div>
     <div class="dsec card" id="d-ab" data-title="A and B rotation"><h3>Two styles, one wheel: how A and B rotate</h3><p class="sub">Currier's two "languages" use the same wheel, the same blocks and the same engagement. What changes is where the long run goes: A makes long heads and short tails, B short heads and long tails. A typical two-turn word of each, played on the wheel.</p><div class="ab" id="ab"></div></div>
     <div class="dsec card" id="d-matrix" data-title="The machine"><h3>The machine: which steps the wheel allows</h3><p class="sub">Row = starting position, column = arrival; colour = share of exits; × = the 18 forbidden steps (never seen although chance expects 5 or more).</p><svg class="chart" id="ch-matrix"></svg></div>
     <div class="dsec card" id="d-turns" data-title="Turns"><h3>Every word makes at least one full turn</h3><p class="sub">Share of words by number of full turns of the needle.</p><div class="keys"><span><i style="background:var(--head)"></i>Language A</span><span><i style="background:var(--tail)"></i>Language B</span></div><svg class="chart" id="ch-turns"></svg></div>
     <div class="dsec card" id="d-reset" data-title="Line reset"><h3>The line resets the wheel</h3><p class="sub">How much the first sign of a word depends on the last sign of the previous word, in times chance (log scale). Inside the line the link is strong; from one line to the next it disappears.</p><svg class="chart" id="ch-reset"></svg></div>
-    <div class="dsec card" id="d-errors" data-title="Scribes"><h3>Errors in transfer to paper, by scribe</h3><p class="sub">Steps the wheel hardly allows (under 0.5 % of the exits of their position), per 1,000 steps. Each scribe keeps a rate of their own; the wheel underneath is the same for all.</p><svg class="chart" id="ch-errors"></svg></div>
+    <div class="dsec card" id="d-errors" data-title="Scribes"><h3>Errors in transfer to paper, by scribe</h3><p class="sub">Steps the wheel hardly allows (under 0.5 % of the exits of their position), per 1,000 steps. Each scribe keeps a rate of their own; the wheel underneath is the same for all.</p><svg class="chart" id="ch-errors"></svg>
+      <h3 class="h3b">Three slips, and what happens when they are corrected</h3><p class="sub">Above, the word as the scribe wrote it: one step is almost never allowed by the wheel (in red). Below, the same word with that single sign changed: every step is now a usual one. The wheel itself chooses the repair; the independent check is that the repaired word is also written elsewhere on the same page.</p>
+      <div class="fixes" id="fixes"></div></div>
     <div class="dsec card" id="d-langs" data-title="Languages"><h3>No language can replace it</h3><p class="sub">Bits per step with the wheel's table (less = closer to the manuscript). For each period language, the best of 30 searches for a letter-to-position assignment.</p><svg class="chart" id="ch-langs"></svg>
       <h3 class="h3b">Nor the shape of the word: full turns each word makes on the wheel</h3><p class="sub">The manuscript fits almost every word into two turns; no substituted language does (best of 300 assignments per language).</p><svg class="chart" id="ch-shape"></svg></div>
     <div class="dsec card" id="d-layers" data-title="Layers"><h3>The machine by layers</h3><p class="sub">Bits per word on unseen pages as each layer of measured rules is added.</p><svg class="chart" id="ch-layers"></svg></div>
   </section>
   <!-- ============================== PAPER -->
   <section id="paper" class="view">
-    <div class="intro"><h1>Paper</h1><p>Regiomontanus and the automaton that dictated the Voynich. Part I is the history; Part II is the 12-position wheel.</p></div>
+    <div class="intro"><h1>Paper</h1><p><b>About the extended version (17 December 2026).</b> It adds a large amount of research data that had been left out of the paper and that gives more value to the investigation as a whole.</p></div>
     <div class="papers">
-      <a class="paper-tile" href="https://github.com/AlejoMalia/voynich/blob/main/papers/regiomontanus_and_the_automaton%20-%20Alejo%20Malia.pdf" target="_blank" rel="noopener" data-link="paper-en"><img src="assets/paper_en.png" alt="First page of the English paper"></a>
-      <a class="paper-tile" href="https://github.com/AlejoMalia/voynich/blob/main/papers/regiomontanus_y_el_automata%20-%20Alejo%20Malia.pdf" target="_blank" rel="noopener" data-link="paper-es"><img src="assets/paper_es.png" alt="Primera página del paper en español"></a>
+      <div class="paper-item" lang="en">
+        <a class="paper-tile" href="https://github.com/AlejoMalia/voynich/blob/main/papers/Regiomontanus%20and%20the%20automaton%20that%20dictated%20the%20Voynich.pdf" target="_blank" rel="noopener"><img src="assets/paper_en.png?v=2" alt="First page of the English paper"></a>
+        <p class="paper-lang">English</p>
+        <div class="paper-links">
+          <a href="https://github.com/AlejoMalia/voynich/blob/main/papers/Regiomontanus%20and%20the%20automaton%20that%20dictated%20the%20Voynich.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
+          <a data-academia="en" target="_blank" rel="noopener" hidden><img src="assets/academia.svg" alt="">View on Academia</a>
+        </div>
+      </div>
+      <div class="paper-item" lang="es">
+        <a class="paper-tile" href="https://github.com/AlejoMalia/voynich/blob/main/papers/Regiomontanus%20y%20el%20aut%C3%B3mata%20que%20dict%C3%B3%20el%20Voynich.pdf" target="_blank" rel="noopener"><img src="assets/paper_es.png?v=2" alt="Primera página del paper en español"></a>
+        <p class="paper-lang">Español</p>
+        <div class="paper-links">
+          <a href="https://github.com/AlejoMalia/voynich/blob/main/papers/Regiomontanus%20y%20el%20aut%C3%B3mata%20que%20dict%C3%B3%20el%20Voynich.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Ver en GitHub</a>
+          <a data-academia="es" target="_blank" rel="noopener" hidden><img src="assets/academia.svg" alt="">Ver en Academia</a>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -142,8 +167,9 @@
   <section id="sources" class="view">
     <div class="intro">
       <h1>Sources</h1>
-      <p id="src-intro"></p>
     </div>
+    <div class="card about"><h3>About the author</h3><p>Alejo Malia is an independent researcher with a background in Advertising and Graphic Design, which included studies in History and Art History. Since then, his own research has covered protohistory, the symbolism of images, paganism, medieval pagan cultures and medieval heresies, and philosophical traditions such as Hermeticism and Kabbalah. In this work he applies that perspective to the Voynich manuscript: the strokes, the symbols, the composition of the page and the patterns of the text.</p></div>
+    <div class="intro"><p id="src-intro"></p></div>
     <nav class="subnav" id="src-nav"></nav>
     <div id="src-list"></div>
   </section>
@@ -155,6 +181,6 @@
 <script src="data/sources.js"></script>
 <script src="data/author.js"></script>
 <script src="../automaton-engine/js/automaton-engine.js"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>
