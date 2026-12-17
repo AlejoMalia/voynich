@@ -3,12 +3,23 @@ Usage: python tools/export_sources.py path/to/bibliography.md"""
 import html, json, re, sys
 from pathlib import Path
 
+URL = r'https?://(?:\([^\s()]*\)|[^\s()<>])+'
+
 def inline(s):
+    links = []
+    def keep(url, text):
+        links.append('<a href="%s" target="_blank" rel="noopener">%s</a>' % (html.escape(url), text))
+        return '\x00%d\x00' % (len(links) - 1)
+    s = re.sub(r'\[([^\]]+)\]\((' + URL + r')\)', lambda m: keep(m[2], html.escape(m[1], quote=False)), s)   # [text](address)
+    s = re.sub(r'<(' + URL + r')>', lambda m: keep(m[1], html.escape(m[1], quote=False)), s)                 # <address>
+    def bare(m):
+        url = m[0].rstrip('.,;')
+        return keep(url, html.escape(url, quote=False)) + m[0][len(url):]
+    s = re.sub(URL, bare, s)
     s = html.escape(s, quote=False)
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     s = re.sub(r'\*(.+?)\*', r'<i>\1</i>', s)
-    s = re.sub(r'(https?://(?:&amp;|[^\s<),;])+)', r'<a href="\1" target="_blank" rel="noopener">\1</a>', s)
-    return s
+    return re.sub('\x00(\\d+)\x00', lambda m: links[int(m[1])], s)
 
 src = Path(sys.argv[1]).read_text(encoding='utf8')
 intro, groups, cur = '', [], None

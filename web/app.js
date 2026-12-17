@@ -866,7 +866,7 @@
       S.groups.forEach((g, i) => {
         const sec = h('div', 'card src-group', list); sec.id = 'src-' + i;
         const title = g.title.replace(/\s*\(\d+\)\s*$/, '');
-        h('h3', '', sec, `${title}<small>${g.items.length}</small>`);
+        h('h3', '', sec, `${title}<small>${(g.title.match(/\((\d+)\)\s*$/) || [0, g.items.length])[1]}</small>`);
         h('ol', '', sec, g.items.map((x) => `<li>${x}</li>`).join(''));
         const SHORT = { 'Studies, editions and books': 'Studies and books', 'Period documents and works studied': 'Period documents', 'Archives and collections': 'Archives', 'Manuscripts consulted or catalogued': 'Manuscripts', 'Data and corpora': 'Data', 'Online resources': 'Online resources', 'Images used on this site': 'Images' };
         const a = h('a', '', nav, SHORT[title] || title); a.href = '#src-' + i;

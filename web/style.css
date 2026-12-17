@@ -633,3 +633,4 @@ body.script-voynich .fx-in { font-family: var(--glyph); font-weight: 400; font-s
 #stair .drop { fill: none; stroke-linecap: round; pointer-events: none; animation: drop 1.2s linear infinite; }
 @keyframes drop { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: var(--to); } }
 @media (prefers-reduced-motion: reduce) { #stair .drop { animation: none; opacity: 0; } }
+.src-group li a { word-break: normal; overflow-wrap: anywhere; }
