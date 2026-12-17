@@ -347,7 +347,7 @@
       steps: 'Solid arrows go <b>down</b> the stairway (the order is kept); dashed arrows go <b>up</b> (the order is broken). Width = share of all links between consecutive signs.',
       dial: `Clockwise is <b>down</b> the stairway; after rung ${n} comes the first again. Dashed arrows go back <b>up</b>: each starts another turn. Width = share of all links between consecutive signs.`,
     };
-    let mode = 'line', G = {}, needle = null, needleDeg = 0;
+    let size = '', mode = 'line', G = {}, needle = null, needleDeg = 0;
     const PS = S.order.map((x, i) => i), MG = S.order.map(() => 1);   // live place (in rungs) and size of every square
     function draw() { if (!built) build(); layout(false); }
     function build() {
@@ -381,7 +381,8 @@
         if (mode === b.dataset.stair) return;
         mode = b.dataset.stair; layout(true);
       }));
-      let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if ($('#stairway').classList.contains('on')) layout(false); }, 150); });
+      /* place everything again whenever the real size of the drawing changes (window, zoom, first paint) */
+      new ResizeObserver(() => { if (!svg.clientWidth || !$('#stairway').classList.contains('on') || size === svg.clientWidth + 'x' + svg.clientHeight) return; layout(false); }).observe(svg);
     }
 
     /* Geometry of each view: where every square stands and how an arrow joins two of them. */
@@ -432,8 +433,8 @@
             svgEl('circle', { cx, cy, r: R, fill: 'none', stroke: '#ded6c4', 'stroke-width': 1.5 }, G.base);
             const t0 = 0.3, t1 = 0.78, ro = R + 46; svgEl('path', { d: `M${pt([Math.sin(t0), -Math.cos(t0)], ro)} A${ro},${ro} 0 0 1 ${pt([Math.sin(t1), -Math.cos(t1)], ro)}`, fill: 'none', stroke: '#8b8371', 'stroke-width': 1.8, 'marker-end': 'url(#sa-way)' }, G.base);
             if (W > 900) svgEl('text', { x: cx + Math.sin(0.62) * (ro + 14), y: cy - Math.cos(0.62) * (ro + 14), 'font-size': 13, fill: '#6f6857' }, G.base, 'clockwise: down the stairway');
-            needle = svgEl('g', { class: 'st-needle' }, G.base); needle.style.transformOrigin = `${cx}px ${cy}px`; needle.style.transform = `rotate(${needleDeg}deg)`;
-            svgEl('line', { x1: cx, y1: cy + 12, x2: cx, y2: cy - 62, stroke: '#1c1604', 'stroke-width': 3.4, 'stroke-linecap': 'round' }, needle); svgEl('circle', { cx, cy, r: 7, fill: '#1c1604' }, needle);
+            needle = svgEl('g', { class: 'st-needle' }, svgEl('g', { transform: `translate(${cx},${cy})` }, G.base)); needle.style.transform = `rotate(${needleDeg}deg)`;
+            svgEl('line', { x1: 0, y1: 12, x2: 0, y2: -62, stroke: '#1c1604', 'stroke-width': 3.4, 'stroke-linecap': 'round' }, needle); svgEl('circle', { r: 7, fill: '#1c1604' }, needle);
           },
           deg: (i) => (360 * (i + 1)) / n,
           arc(a, b) {
@@ -453,9 +454,21 @@
       if (settled) return; settled = true; clearTimeout(settleT); svg.classList.remove('moving');
       arcEls.forEach((r) => { r.p.classList.remove('draw'); r.p.style.strokeDashoffset = 0; if (r.down || r.a === r.b) r.p.style.strokeDasharray = 'none'; });
     }
+    /* place a square with the SVG attribute: CSS pixels inside an SVG go wrong in Safari when the page is zoomed */
+    function stand(q, at) { q.now = at; q.spot.setAttribute('transform', `translate(${at[0].toFixed(2)},${at[1].toFixed(2)}) scale(${at[2].toFixed(4)})`); }
+    let glideId = 0;
+    function glide(from) {   // squares travel from one view to the next
+      const to = S.order.map((x) => sqEls[x].now), t0 = performance.now(), ms = 750;
+      const go = (t) => {
+        const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2;
+        S.order.forEach((x, i) => stand(sqEls[x], from[i].map((f, j) => f + (to[i][j] - f) * e)));
+        glideId = k < 1 ? requestAnimationFrame(go) : 0;
+      };
+      go(t0);
+    }
     function paint() {
       const v = G.view;
-      S.order.forEach((x, i) => { const [px, py] = v.at(i); sqEls[x].spot.style.transform = `translate(${px}px, ${py}px) scale(${v.scale * MG[i]})`; });
+      S.order.forEach((x, i) => { const [px, py] = v.at(i); stand(sqEls[x], [px, py, v.scale * MG[i]]); });
       if (v.live) v.live();
       arcEls.forEach((r) => {
         const [d, lx, ly] = v.arc(rk[r.a], rk[r.b]); r.p.setAttribute('d', d); r.home = lx === undefined ? null : [lx, ly];
@@ -489,7 +502,8 @@
     function follow(e) {
       if (e.pointerType === 'touch' || svg.classList.contains('moving')) return;
       settle();
-      const m = svg.getScreenCTM().inverse(), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m), { u, off, reach } = G.view.locate(q.x, q.y);
+      const bx = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, z = Math.min(bx.width / vb.width, bx.height / vb.height);   // the drawing is centred in its box
+      const { u, off, reach } = G.view.locate((e.clientX - bx.left - (bx.width - vb.width * z) / 2) / z, (e.clientY - bx.top - (bx.height - vb.height * z) / 2) / z);
       const inside = G.view.ring || (u > -1 && u < n), near = inside ? Math.max(0, 1 - off / reach) : 0, p = near * near * (3 - 2 * near);
       aim = p > 0.01 ? { u, p: Math.min(1, p * 1.25) } : null;
       const k = G.view.ring ? ((Math.round(u) % n) + n) % n : Math.round(u), name = aim && off < reach * 0.5 && k >= 0 && k < n ? S.order[k] : null;
@@ -512,10 +526,12 @@
       });
     }
     function layout(moving) {
-      const small = innerWidth <= 760;
+      const small = innerWidth <= 760, from = moving && !matchMedia('(prefers-reduced-motion: reduce)').matches ? S.order.map((x) => sqEls[x].now) : null;
+      cancelAnimationFrame(glideId); cancelAnimationFrame(raf); raf = 0;
       $('#stairway').dataset.mode = mode;
       $$('[data-stair]').forEach((b) => { const on = b.dataset.stair === mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       $('#stair-note').innerHTML = NOTE[mode];
+      size = svg.clientWidth + 'x' + svg.clientHeight;
       const bw = svg.clientWidth || 1240, bh = svg.clientHeight || 560, ratio = bh / bw;
       let W = 1335, H = Math.max(470, Math.min(820, 1335 * ratio));
       if (small) { if (mode === 'line') H = 290; else if (mode === 'steps') { W = 620; H = 900; } else { W = 600; H = 600; } }
@@ -524,7 +540,7 @@
       G.base.innerHTML = ''; needle = null; v.base(); G.view = v;
       svg.classList.toggle('moving', moving);
       S.order.forEach((x, i) => { PS[i] = i; MG[i] = 1; const [nx, ny] = v.num(i), q = sqEls[x]; q.num.setAttribute('x', nx); q.num.setAttribute('y', ny); });
-      hover = null; aim = null; paint();
+      hover = null; aim = null; paint(); if (from && from[0]) glide(from);
       arcEls.forEach((r) => {
         r.p.classList.remove('draw');
         if (!r.down && r.a !== r.b) { r.p.style.strokeDasharray = '7 5'; r.p.style.strokeDashoffset = 0; } else { r.p.style.strokeDasharray = r.len; r.p.style.strokeDashoffset = r.len; void r.p.getBBox(); r.p.classList.add('draw'); }
@@ -813,7 +829,16 @@
     const blueScale = (t) => { t = Math.max(0, Math.min(1, t)); const a = [197, 205, 220], b = [30, 59, 110]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`; };
     /* three real slips (ZL3b) and their repair by the wheel: [scribe, page, line, written, repaired, changed sign, times elsewhere on the page, in the book] */
     const FIXES = [['Molay', 'f1r', 17, 'daiy', 'dain', 3], ['Troyes', 'f84r', 40, 'dkedy', 'okedy', 0], ['Arthur', 'f66r', 62, 'akar', 'okar', 0]];
+    /* size and place that leave the ink of a glyph centred in its circle */
+    const inkCtx = document.createElement('canvas').getContext('2d');
+    function inkBox(t, room) {
+      inkCtx.font = '100px VoynichEVA'; inkCtx.textAlign = 'center'; inkCtx.textBaseline = 'alphabetic';
+      const m = inkCtx.measureText(t), up = m.actualBoundingBoxAscent, dn = m.actualBoundingBoxDescent, l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight;
+      const size = Math.min(24, (100 * room) / Math.max(up + dn, l + r)), k = size / 100;
+      return { size: size.toFixed(1), x: (((l - r) / 2) * k).toFixed(2), y: (((up - dn) / 2) * k).toFixed(2) };
+    }
     function fixes() {
+      if (script === 'voynich' && !document.fonts.check('20px VoynichEVA')) document.fonts.load('20px VoynichEVA').then((f) => { if (f.length) fixes(); });   // glyphs are measured once the font is ready
       const root = $('#fixes'); root.innerHTML = '';
       const pct = (a, b) => (100 * W.P[a][b]).toFixed(1) + ' %';
       const block = (card, word, at, ok) => {
@@ -821,13 +846,18 @@
         const box = h('div', 'fx-half ' + (ok ? 'ok' : 'no'), card);
         h('p', 'fx-tag', box, ok ? 'Corrected' : 'As written');
         h('div', 'fx-word', box, g.map((x, i) => `<span class="${i === at ? 'ch' : ''}">${x}</span>`).join(''));
-        const s = svgEl('svg', { viewBox: '-84 -84 168 168', class: 'fx-wheel', 'aria-hidden': 'true' }, box), xy = (k, r) => { const t = (k + 1) * Math.PI / 6; return [r * Math.sin(t), -r * Math.cos(t)]; };
+        /* the same wheel as in "A and B rotation", standing still, with the steps of the word drawn inside */
+        const s = svgEl('svg', { viewBox: '-136 -136 272 272', class: 'fx-wheel', 'aria-hidden': 'true' }, box), WR = 112, xy = (k, r) => { const t = (k + 1) * Math.PI / 6; return [r * Math.sin(t), -r * Math.cos(t)]; };
+        svgEl('circle', { r: WR, fill: 'none', stroke: '#e6e6e2', 'stroke-width': 1.5 }, s);
         const path = [E.SPACE, ...p, E.SPACE];
-        path.slice(1).map((b, i) => [path[i], b]).sort((m, n) => W.isRare(...m) - W.isRare(...n)).forEach(([a, b]) => { const wrong = W.isRare(a, b), [x1, y1] = xy(a, 51), [x2, y2] = xy(b, 51);
-          svgEl('line', { x1, y1, x2, y2, stroke: wrong ? 'var(--bad)' : 'var(--head)', 'stroke-width': wrong ? 3.4 : 2, 'stroke-opacity': wrong ? 1 : 0.55, 'stroke-linecap': 'round' }, s); });
-        E.NAMES.forEach((n, k) => { const [x, y] = xy(k, 65), used = path.includes(k);
-          svgEl('circle', { cx: x, cy: y, r: 13.5, fill: used ? COLOR(k) : '#ece6d8' }, s);
-          svgEl('text', { x, y: y + 3.6, 'text-anchor': 'middle', 'font-size': script === 'voynich' && k !== 3 ? 13 : k === 3 ? 8 : 10, 'font-weight': 600, fill: used && k !== 3 ? '#f5eedf' : '#1c1604', class: script === 'voynich' && k !== 3 ? 'vg' : '' }, s, k === 3 ? 'space' : signText(k)); });
+        path.slice(1).map((b, i) => [path[i], b]).sort((m, n) => W.isRare(...m) - W.isRare(...n)).forEach(([a, b]) => { const wrong = W.isRare(a, b), [x1, y1] = xy(a, WR - 26), [x2, y2] = xy(b, WR - 26);
+          svgEl('line', { x1, y1, x2, y2, stroke: wrong ? 'var(--bad)' : 'var(--head)', 'stroke-width': wrong ? 5 : 3, 'stroke-opacity': wrong ? 1 : 0.55, 'stroke-linecap': 'round' }, s); });
+        E.NAMES.forEach((n, k) => {
+          const [x, y] = xy(k, WR), used = path.includes(k), vy = script === 'voynich' && k !== 3, g = svgEl('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})` }, s);
+          svgEl('circle', { r: 20, fill: used ? COLOR(k) : '#faf7f0', stroke: used ? 'none' : k === 3 ? '#c9c9c4' : '#e2e2de', 'stroke-width': 1.2 }, g);
+          const ink = vy ? inkBox(VG[k], 25) : null;
+          svgEl('text', { class: 'w-lbl' + (used && k !== 3 ? ' on' : '') + (vy ? ' vg' : ''), ...(ink ? { x: ink.x, y: ink.y } : {}), style: ink ? `font-size:${ink.size}px;dominant-baseline:alphabetic` : `font-size:${k === 3 ? 11 : 12}px` }, g, k === 3 ? 'space' : signText(k));
+        });
         const i = ok ? Math.max(at, 1) : bad;
         h('p', 'fx-note', box, `<b>${signText(p[i - 1])} → ${signText(p[i])}</b> ${ok ? 'a usual step' : 'a step the wheel hardly allows'}: ${pct(p[i - 1], p[i])} of the exits`.replace(/<b>(.*?)<\/b>/, (m, t) => `<b class="${script === 'voynich' ? 'vg' : ''}">${t}</b>`));
       };

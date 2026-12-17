@@ -537,7 +537,7 @@ body.v-author .topbar .seg, body.v-paper .topbar .seg, body.v-sources .topbar .s
 .fx-word span { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 38px; padding: 0 7px; border-radius: 9px; background: var(--card); border: 1px solid var(--line); font: 600 17px/1 var(--mono); }
 .fx-half.no .fx-word .ch { background: var(--bad); border-color: var(--bad); color: #fff; }
 .fx-half.ok .fx-word .ch { background: var(--head); border-color: var(--head); color: #f5eedf; }
-.fx-wheel { display: block; width: 100%; max-width: 210px; height: auto; margin: 10px auto 6px; }
+.fx-wheel { display: block; width: 100%; max-width: 250px; height: auto; margin: 10px auto 6px; }
 .fx-note { margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.5; }
 .fx-foot { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); line-height: 1.5; }
 .fx-in { font-family: var(--mono); font-weight: 600; color: var(--ink); }
@@ -582,7 +582,6 @@ body.script-voynich .fx-in { font-family: var(--glyph); font-weight: 400; font-s
 .stair-modes button:hover { background: var(--soft); color: var(--ink); }
 .stair-modes button.on { background: var(--ink); color: #f5eedf; }
 .stair-modes svg { width: 19px; height: 19px; }
-#stair.moving .spot { transition: transform .75s cubic-bezier(.5,0,.2,1); }
 #stair .arcs { opacity: 0; }
 #stair .arcs.in { opacity: 1; animation: arcs-in .5s .05s ease both; }
 #stair.moving .arcs.in { animation-delay: .5s; }
@@ -600,7 +599,7 @@ body.script-voynich .fx-in { font-family: var(--glyph); font-weight: 400; font-s
   .stair-foot { flex-direction: column; align-items: stretch; gap: 14px; }
   .stair-modes { align-self: flex-end; }
 }
-@media (prefers-reduced-motion: reduce) { #stair.moving .spot, #stair .st-needle { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #stair .st-needle { transition: none; } }
 
 /* ---------- v43: selector, legend and note together on the left */
 .stair-side { position: absolute; left: 4px; bottom: 0; display: grid; justify-items: start; gap: 12px; pointer-events: none; }
@@ -618,7 +617,6 @@ body.script-voynich .fx-in { font-family: var(--glyph); font-weight: 400; font-s
 #stair.picked .sq:hover { transform: scale(.95); }
 #stair.picked .sq.sel, #stair.picked .sq.sel:hover { transform: scale(1.1); }
 #stair .spot { transition: filter .25s; }
-#stair.moving .spot { transition: transform .75s cubic-bezier(.5,0,.2,1), filter .25s; }
 #stair .spot.hot { filter: drop-shadow(0 5px 9px color-mix(in srgb, var(--glow) 55%, transparent)); }
 @keyframes flow-in { from { opacity: 0; } to { opacity: 1; } }
 #stair .flow[stroke-dasharray] { stroke-linecap: butt; }
